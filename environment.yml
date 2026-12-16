@@ -1,0 +1,16 @@
+name: kreney
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - gdal>=3.8
+  - geopandas
+  - pyogrio
+  - rasterio
+  - shapely>=2
+  - pyproj
+  - numpy
+  - scipy
+  - scikit-image
+  - pillow
+  - matplotlib

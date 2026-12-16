@@ -1,0 +1,596 @@
+"""Seed the Kreney GeoPackage from the generated kit (terrain v6.1).
+
+Run once. After that, kreney.gpkg is the master copy: names, IDs and hand edits live there,
+and this script refuses to overwrite it unless given --force.
+
+    python build_gis.py --gen ../generator           # needs terrain_main.npz and hydro_main.json there
+    python build_gis.py --gen ../generator --force   # rebuild from scratch (loses hand edits)
+
+The generator files come from:  cd generator && MODE=main python3 gen6.py && MODE=main python3 render6.py
+"""
+import argparse, json, math, os, sys, importlib, warnings
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import geopandas as gpd
+import rasterio
+from rasterio import features as rfeatures
+from rasterio.transform import from_origin
+from shapely.geometry import LineString, Point, Polygon, shape, MultiPolygon
+from shapely.ops import unary_union, transform as stransform
+from pyproj import Transformer, Geod
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+import schema as S
+import gpkg_io as IO
+
+VEC = ROOT / "data" / "vectors"
+RAS = ROOT / "data" / "rasters"
+SOURCE = "generator v6.1"
+
+to_ll = Transformer.from_crs(S.CRS_KRENEY, "EPSG:4326", always_xy=True).transform
+to_k = Transformer.from_crs("EPSG:4326", S.CRS_KRENEY, always_xy=True).transform
+to_area = Transformer.from_crs("EPSG:4326", S.CRS_AREA, always_xy=True).transform
+GEOD = Geod(a=6371000, b=6371000)
+
+
+def km_to_ll(geom):
+    """Design / generator coordinates (km in the Kreney projection) to lon/lat."""
+    return stransform(lambda x, y, z=None: to_ll(np.asarray(x) * 1000, np.asarray(y) * 1000), geom)
+
+
+def area_km2(g_ll):
+    return round(stransform(to_area, g_ll).area / 1e6, 1)
+
+
+def length_km(g_ll):
+    return round(GEOD.geometry_length(g_ll) / 1000, 1)
+
+
+def label(g_ll):
+    p = g_ll.representative_point()
+    return {"label_lon": round(p.x, 5), "label_lat": round(p.y, 5)}
+
+
+def kid(prefix, i):
+    return f"{prefix}-{i:04d}"
+
+
+def base(name="", status=None, note=None, source=SOURCE, notes=None):
+    return {"name": name or None, "name_status": status or ("working" if name else "unnamed"),
+            "name_note": note, "source": source, "notes": notes}
+
+
+# ----------------------------------------------------------------------------- elevation
+class Elev:
+    def __init__(self, path):
+        with rasterio.open(path) as r:
+            self.a = r.read(1).astype(np.float32)
+            self.t = r.transform
+            self.shape = self.a.shape
+            self.bounds = r.bounds
+
+    def max_in(self, g_ll):
+        g = stransform(to_k, g_ll)
+        m = rfeatures.geometry_mask([g], self.shape, self.t, invert=True, all_touched=True)
+        return float(self.a[m].max()) if m.any() else None
+
+    def median_in(self, g_ll):
+        g = stransform(to_k, g_ll)
+        m = rfeatures.geometry_mask([g], self.shape, self.t, invert=True, all_touched=False)
+        return float(np.median(self.a[m])) if m.any() else None
+
+    def contains(self, x, y):
+        b = self.bounds
+        return b.left <= x <= b.right and b.bottom <= y <= b.top
+
+
+# ----------------------------------------------------------------------------- prominence
+def prominence(E, land):
+    """Union-find over cells from high to low. Returns {cell: (prominence, key col elevation)}."""
+    ny, nx = E.shape
+    flat = E.ravel()
+    idx = np.flatnonzero(land.ravel())
+    order = idx[np.argsort(-flat[idx], kind="stable")]
+    parent = np.full(flat.size, -1, np.int64)
+    peak = {}
+
+    def find(a):
+        r = a
+        while parent[r] != r:
+            r = parent[r]
+        while parent[a] != r:
+            parent[a], a = r, parent[a]
+        return r
+
+    out = {}
+    for c in order:
+        cy, cx = divmod(int(c), nx)
+        roots = set()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dy == 0 and dx == 0:
+                    continue
+                yy, xx = cy + dy, cx + dx
+                if 0 <= yy < ny and 0 <= xx < nx:
+                    n = yy * nx + xx
+                    if parent[n] >= 0:
+                        roots.add(find(n))
+        parent[c] = c
+        if not roots:
+            peak[c] = c
+            continue
+        roots = sorted(roots, key=lambda r: -flat[peak[r]])
+        win = roots[0]
+        for r in roots[1:]:
+            p = peak[r]
+            out[p] = (float(flat[p] - flat[c]), float(flat[c]))
+            parent[r] = win
+        parent[c] = win
+    for r in {find(int(c)) for c in order}:
+        p = peak[r]
+        out[p] = (float(flat[p]), 0.0)
+    return out
+
+
+def find_peaks(path, min_prom, keep=lambda x, y: True, pool=1):
+    with rasterio.open(path) as r:
+        a = r.read(1).astype(np.float32)
+        t = r.transform
+    ny, nx = a.shape[0] // pool, a.shape[1] // pool
+    E = a[:ny * pool, :nx * pool].reshape(ny, pool, nx, pool).max((1, 3))
+    prom = prominence(E, E > 0)
+    res = []
+    for c, (p, col) in prom.items():
+        if p < min_prom:
+            continue
+        cy, cx = divmod(c, nx)
+        blk = a[cy * pool:(cy + 1) * pool, cx * pool:(cx + 1) * pool]
+        by, bx = np.unravel_index(np.argmax(blk), blk.shape)
+        row, colx = cy * pool + by, cx * pool + bx
+        x, y = t * (colx + 0.5, row + 0.5)
+        if keep(x, y):
+            res.append({"x": x, "y": y, "elev": float(a[row, colx]), "prom": p})
+    return res
+
+
+# ----------------------------------------------------------------------------- design helpers
+def catmull(pts, step=3.0):
+    P = np.array(pts, float)
+    n = len(P)
+    out = []
+    for i in range(n - 1):
+        p0 = P[i - 1] if i > 0 else P[0]
+        p1, p2 = P[i], P[i + 1]
+        p3 = P[i + 2] if i + 2 < n else P[-1]
+        m = max(2, int(np.linalg.norm(p2[:2] - p1[:2]) / step))
+        for t in np.linspace(0, 1, m, endpoint=False):
+            t2, t3 = t * t, t * t * t
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    out.append(P[-1])
+    return np.array(out)
+
+
+def chain_poly(chain, widen=1.3):
+    """A ridge chain [(x, y, height, half-width)] in km to a polygon in km."""
+    pts = catmull([(c[0], c[1], c[3]) for c in chain])
+    return unary_union([Point(x, y).buffer(max(hw, 8) * widen, 16) for x, y, hw in pts]).simplify(1.0)
+
+
+# ============================================================================= build
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--gen", default=str(ROOT / "generator"), help="folder with terrain_main.npz and hydro_main.json")
+    ap.add_argument("--out", default=str(HERE / S.GPKG_NAME))
+    ap.add_argument("--force", action="store_true")
+    a = ap.parse_args()
+    out = Path(a.out)
+    if out.exists() and not a.force:
+        sys.exit(f"{out} exists and is the master copy. Use --force to rebuild it from scratch.")
+    gen = Path(a.gen)
+    sys.path.insert(0, str(gen))
+    D = importlib.import_module("design6")
+
+    E_main = Elev(RAS / "elevation_main_1500m.tif")
+    E_over = Elev(RAS / "elevation_overview_4500m.tif")
+
+    def emax(g):
+        c = g.representative_point()
+        x, y = to_k(c.x, c.y)
+        e = E_main if E_main.contains(x, y) else E_over
+        v = e.max_in(g)
+        return round(v) if v is not None else None
+
+    R = {}  # layer -> records
+
+    # ------------------------------------------------------------------ land masses
+    land = gpd.read_file(VEC / "land.geojson")
+    land["a"] = [area_km2(g) for g in land.geometry]
+    land = land.sort_values("a", ascending=False).reset_index(drop=True)
+    recs = []
+    for i, r in land.iterrows():
+        g = r.geometry
+        typ = "continent" if r.part == "mainland" else ("island" if r.a >= 100 else "islet")
+        p = base(notes=None)
+        if r.part == "mainland":
+            p.update(name="Kreney", name_status="agreed", name_note="Name of the continent.")
+            p["name_status"] = "agreed"
+        p.update(kid=kid("LND", i + 1), feature_type=typ, island_group=r.part, max_elev_m=emax(g),
+                 area_km2=r.a, **label(g))
+        recs.append((g, p))
+    R["land_masses"] = recs
+    land_k = unary_union([stransform(to_k, g) for g in land.geometry])  # metres
+    print("land masses", len(recs))
+
+    # ------------------------------------------------------------------ lakes
+    lakes = gpd.read_file(VEC / "lakes.geojson")
+    lakes["a"] = [area_km2(g) for g in lakes.geometry]
+    lakes = lakes.sort_values("a", ascending=False).reset_index(drop=True)
+    recs = []
+    for i, r in lakes.iterrows():
+        g = r.geometry
+        nm = "Great Lake" if "Great Lake" in (r["name"] or "") else ""
+        p = base(nm, "agreed" if nm else None, note="Sketch feature 4." if nm else None)
+        se = E_main.median_in(g)
+        p.update(kid=kid("LAK", i + 1), feature_type=r.kind, surface_elev_m=round(se) if se is not None else None,
+                 area_km2=r.a, **label(g))
+        recs.append((g, p))
+    R["lakes"] = recs
+    lake_geoms = [(rec[1]["kid"], rec[0]) for rec in recs]
+    print("lakes", len(recs))
+
+    # ------------------------------------------------------------------ rivers from the drainage model
+    T = np.load(gen / "terrain_main.npz")
+    hydro = json.load(open(gen / "hydro_main.json"))["rivers"]
+    landM = T["land"]
+    recv = T["recv"].astype(np.int64)
+    X3, Y3 = T["X3"], T["Y3"]
+    ny3, nx3 = X3.shape
+    xm0, ym1, RM = -1980.0, 1540.0, 1.5
+
+    def on_land(x, y):
+        r_, c_ = int((ym1 - y) / RM), int((x - xm0) / RM)
+        return 0 <= r_ < landM.shape[0] and 0 <= c_ < landM.shape[1] and bool(landM[r_, c_])
+
+    def cell3(x, y):
+        return int((ym1 - y) // 3) * nx3 + int((x - xm0) // 3)
+
+    nxt, acc = {}, {}
+    for rv in hydro:
+        p, w = [tuple(q) for q in rv["p"]], rv["a"]
+        cut = next((i for i, q in enumerate(p) if i > 0 and not on_land(*q)), None)
+        if cut is not None:
+            p, w = p[:cut + 1], w[:cut + 1]
+        for i, q in enumerate(p):
+            acc[q] = max(acc.get(q, 0), w[i])
+            if i + 1 < len(p):
+                nxt.setdefault(q, p[i + 1])
+    ups = defaultdict(list)
+    for q, n in nxt.items():
+        ups[n].append(q)
+
+    # upstream area on the 3 km grid
+    N = ny3 * nx3
+    indeg = np.zeros(N, np.int64)
+    valid = recv >= 0
+    np.add.at(indeg, recv[valid], 1)
+    cnt = np.ones(N, np.float64)
+    stack = list(np.flatnonzero(indeg == 0))
+    topo = []
+    while stack:
+        c = stack.pop()
+        topo.append(c)
+        r_ = recv[c]
+        if r_ >= 0:
+            cnt[r_] += cnt[c]
+            indeg[r_] -= 1
+            if indeg[r_] == 0:
+                stack.append(r_)
+
+    # Strahler order, upstream first
+    strahler = {}
+    for q in sorted(acc, key=lambda q: acc[q]):
+        u = [strahler[m] for m in ups.get(q, []) if m in strahler]
+        if not u:
+            strahler[q] = 1
+        else:
+            mx = max(u)
+            strahler[q] = mx + 1 if u.count(mx) > 1 else mx
+
+    outlets = [q for q in acc if q not in nxt]
+    ents = []  # dicts: nodes (source->end), parent index, junction
+    queue = [(o, None) for o in sorted(outlets, key=lambda q: -acc[q])]
+    while queue:
+        start, parent = queue.pop(0)
+        nodes, cur, side = [start], start, []
+        while ups.get(cur):
+            u = sorted(ups[cur], key=lambda m: -acc[m])
+            side += [(m, cur) for m in u[1:]]
+            cur = u[0]
+            nodes.append(cur)
+        line_nodes = nodes[::-1]
+        end = start
+        if parent is not None:
+            line_nodes = line_nodes + [parent[1]]
+        ls = LineString(line_nodes).simplify(0.8) if len(line_nodes) > 1 else None
+        if ls is None or ls.length < 15:
+            continue
+        me = len(ents)
+        ents.append({"nodes": line_nodes, "end": end, "parent": parent[0] if parent else None,
+                     "flow": acc[end], "ls": ls, "order": strahler[end]})
+        queue += [(m, (me, j)) for m, j in side]
+    print("river entities", len(ents))
+
+    order = sorted(range(len(ents)), key=lambda i: -ents[i]["flow"])
+    rk = {i: kid("RIV", n + 1) for n, i in enumerate(order)}
+    lake_sindex = gpd.GeoSeries([g for _, g in lake_geoms], crs=4326)
+    recs = []
+    top_outlets = {}
+    for i in order:
+        e = ents[i]
+        g = km_to_ll(e["ls"])
+        last = e["nodes"][-1]
+        if e["parent"] is not None:
+            dt, dtk = "river", rk[e["parent"]]
+        else:
+            mouth_ll = Point(to_ll(last[0] * 1000, last[1] * 1000))
+            hit = lake_sindex[lake_sindex.intersects(mouth_ll.buffer(0.02))]
+            if not on_land(*last):
+                dt, dtk = "sea", None
+            elif len(hit):
+                dt, dtk = "lake", lake_geoms[hit.index[0]][0]
+            else:
+                dt, dtk = "basin", None
+            top_outlets[rk[i]] = (cell3(*last), dt)
+        c3 = cell3(*e["end"])
+        flow = e["flow"]
+        p = base()
+        p.update(kid=rk[i], feature_type="river" if flow >= 3500 else "stream",
+                 map_class="major" if flow >= 12000 else "minor",
+                 parent_kid=rk[e["parent"]] if e["parent"] is not None else None,
+                 drains_to=dt, drains_to_kid=dtk, strahler=int(e["order"]), flow_index=round(flow),
+                 catchment_km2=round(float(cnt[c3]) * 9.0),
+                 source_lon=round(g.coords[0][0], 5), source_lat=round(g.coords[0][1], 5),
+                 mouth_lon=round(g.coords[-1][0], 5), mouth_lat=round(g.coords[-1][1], 5),
+                 length_km=length_km(g))
+        recs.append((g, p))
+    # the cradle river: the main river whose mouth is nearest the cradle river mouth feature
+    feats = gpd.read_file(VEC / "features.geojson")
+    cm = feats[feats.kind == "river mouth"].geometry.iloc[0]
+    best = min((r for r in recs if r[1]["parent_kid"] is None),
+               key=lambda r: Point(r[1]["mouth_lon"], r[1]["mouth_lat"]).distance(cm))
+    best[1].update(name="Cradle river", name_status="working",
+                   name_note="Placeholder: the river at the cradle lands' river mouth (sketch feature 5).")
+    R["rivers"] = recs
+    print("rivers", len(recs), "major", sum(r[1]["map_class"] == "major" for r in recs))
+
+    # ------------------------------------------------------------------ drainage basins
+    basin_ids = {}
+    for n_, (rkid, (oc, dt)) in enumerate(top_outlets.items(), start=1):
+        basin_ids[n_] = (rkid, dt)
+    oc_to_n = {oc: n_ for n_, (rkid, (oc, dt)) in enumerate(top_outlets.items(), start=1)}
+    lut = np.zeros(N, np.int32)
+    for oc, n_ in oc_to_n.items():
+        lut[oc] = n_
+    lab = np.zeros(N, np.int32)
+    for c in reversed(topo):  # downstream first: a cell takes the label of the first outlet below it
+        lab[c] = lut[c] if lut[c] else (lab[recv[c]] if recv[c] >= 0 else 0)
+    lab = lab.reshape(ny3, nx3)
+    tr3 = from_origin(xm0 * 1000, ym1 * 1000, 3000, 3000)
+    polys = defaultdict(list)
+    for geom, v in rfeatures.shapes(lab, mask=lab > 0, transform=tr3):
+        polys[int(v)].append(shape(geom))
+    recs = []
+    for n_, ps in polys.items():
+        rkid, dt = basin_ids[n_]
+        gk = unary_union(ps).intersection(land_k).simplify(1500)
+        if gk.is_empty:
+            continue
+        g = stransform(to_ll, gk)
+        if area_km2(g) < 500:
+            continue
+        p = base()
+        p.update(river_kid=rkid, drains_to=dt, area_km2=area_km2(g), **label(g))
+        recs.append((g, p))
+    recs.sort(key=lambda r: -r[1]["area_km2"])
+    for i, r in enumerate(recs):
+        r[1]["kid"] = kid("BAS", i + 1)
+    R["drainage_basins"] = recs
+    print("basins", len(recs))
+
+    # ------------------------------------------------------------------ mountain ranges from the design
+    def kpoly(km_geom):
+        g = km_to_ll(km_geom.intersection(stransform(lambda x, y, z=None: (np.asarray(x) / 1000, np.asarray(y) / 1000), land_k)))
+        return g
+
+    RANGES = [
+        ("Northern Kreneyan Alps", "agreed", "mountain range", [D.SPINES[0], D.SPINES[1]], None, 2,
+         "The western spine and its eastern arm."),
+        ("", None, "mountain range", [D.SPINES[1]], 0, None, "Eastern arm of the Alps, toward the desert basin."),
+        ("", None, "hills", [D.EAST_HILLS], None, None, "Eastern hills along the Inland Sea side."),
+        ("", None, "hills", [D.NORTH_HILLS[0]], None, None, "North-west hills."),
+        ("", None, "hills", [D.NORTH_HILLS[1]], None, None, "Hills south of the North Gulf."),
+        ("", None, "hills", [D.NORTH_HILLS[2]], None, None, "Northern coastal hills."),
+        ("", None, "mountain range", [D.INTERIOR_HILLS[0]], None, None, "Southern and eastern rim of the desert basin."),
+        ("", None, "hills", [D.INTERIOR_HILLS[1]], None, None, "Broad low rises in the heartland."),
+        ("", None, "mountain range", [D.SOUTH_RANGE] + D.SOUTH_SPURS[0:1] + D.SOUTH_SPURS[2:3], None, None,
+         "Western range of the southern island."),
+        ("", None, "mountain range", [D.SOUTH_RANGE_B] + D.SOUTH_SPURS[1:2], None, None,
+         "Eastern range of the southern island."),
+        ("", None, "mountain range", [D.NE_RANGE], None, None, "Range of the tropical north-east."),
+    ]
+    recs = []
+    for i, (nm, st, typ, chains, parent_i, sk, note) in enumerate(RANGES):
+        gk = unary_union([chain_poly(c) for c in chains])
+        g = kpoly(gk)
+        p = base(nm, st, note="Sketch feature 2." if sk else None, source="design6", notes=note)
+        p.update(kid=kid("RNG", i + 1), feature_type=typ,
+                 parent_kid=kid("RNG", parent_i + 1) if parent_i is not None else None,
+                 max_elev_m=emax(g), area_km2=area_km2(g), **label(g))
+        recs.append((g, p))
+    # the volcanic arc of the south-west islands
+    arc = km_to_ll(LineString(D.ARC_LINE).buffer(70).intersection(
+        stransform(lambda x, y, z=None: (np.asarray(x) / 1000, np.asarray(y) / 1000), land_k)))
+    p = base(source="design6", notes="Volcanic island arc above the south-west trench.")
+    p.update(kid=kid("RNG", len(recs) + 1), feature_type="volcanic arc", max_elev_m=emax(arc),
+             area_km2=area_km2(arc), **label(arc))
+    recs.append((arc, p))
+    R["mountain_ranges"] = recs
+    print("ranges", len(recs))
+
+    # ------------------------------------------------------------------ peaks with prominence
+    pk = find_peaks(RAS / "elevation_main_1500m.tif", 500, pool=2)
+    pk += find_peaks(RAS / "elevation_overview_4500m.tif", 500,
+                     keep=lambda x, y: (not E_main.contains(x, y)) and y > -3_350_000)
+    pk.sort(key=lambda d: -d["elev"])
+    # volcanoes from the kit and the design
+    volc = []
+    for _, r in feats.iterrows():
+        if r.kind in ("active volcano", "summit"):
+            x, y = to_k(r.geometry.x, r.geometry.y)
+            volc.append((x, y, "active", r["name"], r.kind == "summit"))
+    for c in D.OLD_CONES:
+        volc.append((c[0] * 1000, c[1] * 1000, "extinct", "Old arc cone", False))
+    for (lo, la, L, W, b, h, isv) in D.SOUTH_CHAIN:
+        if isv:
+            x, y = to_k(lo, la)
+            volc.append((x, y, "active", "Far-south chain volcano", False))
+    for d in pk:
+        d.update(vs="not volcanic", vnote=None)
+    for x, y, st, nm, is_top in volc:
+        near = min(pk, key=lambda d: (d["x"] - x) ** 2 + (d["y"] - y) ** 2)
+        dist = math.hypot(near["x"] - x, near["y"] - y)
+        if dist < 25_000 and near["vs"] == "not volcanic":
+            near.update(vs=st, vnote=nm, x=near["x"], y=near["y"])
+        elif dist >= 25_000:
+            pk.append({"x": x, "y": y, "elev": None, "prom": None, "vs": st, "vnote": nm})
+    rng_geoms = [(r[1]["kid"], r[0]) for r in R["mountain_ranges"] if r[1].get("parent_kid") is None]
+    recs = []
+    pk.sort(key=lambda d: -(d["elev"] or 0))
+    for i, d in enumerate(pk):
+        g = Point(*to_ll(d["x"], d["y"]))
+        if d["elev"] is None:
+            e = E_main if E_main.contains(d["x"], d["y"]) else E_over
+            v = e.max_in(g.buffer(0.1))
+            d["elev"] = v
+        rkid = next((k for k, rg in rng_geoms if rg.contains(g)), None)
+        notes = d["vnote"]
+        if i == 0:
+            notes = "Highest point of Kreney." + (f" {notes}." if notes else "")
+        p = base(notes=notes)
+        p.update(kid=kid("PEK", i + 1), feature_type="volcano" if d["vs"] != "not volcanic" else "summit",
+                 elevation_m=round(d["elev"]) if d["elev"] is not None else None,
+                 prominence_m=round(d["prom"]) if d["prom"] is not None else None,
+                 volcano_status=d["vs"], range_kid=rkid)
+        recs.append((g, p))
+    R["peaks"] = recs
+    print("peaks", len(recs), "volcanoes", sum(r[1]["feature_type"] == "volcano" for r in recs))
+
+    # ------------------------------------------------------------------ landform and marine regions
+    km_land = stransform(lambda x, y, z=None: (np.asarray(x) / 1000, np.asarray(y) / 1000), land_k)
+    basin = km_to_ll(Polygon(catmull(D.BASIN + D.BASIN[:1], 4)[:, :2]).intersection(km_land))
+    p = base("Desert basin", "agreed", note="Sketch feature 6.", source="design6",
+             notes="Closed high basin with a salt lake at its lowest point.")
+    p.update(kid="LFR-0001", feature_type="basin", sketch_number=6, area_km2=area_km2(basin), **label(basin))
+    R["landform_regions"] = [(basin, p)]
+
+    inland = Polygon(D.INLAND_SEA).buffer(25).difference(km_land)
+    inland = max(inland.geoms, key=lambda g: g.area) if inland.geom_type == "MultiPolygon" else inland
+    inland_ll = km_to_ll(inland)
+    sp = catmull([tuple(q) for q in D.STRAIT], 3)
+    strait = unary_union([Point(x, y).buffer(w * 0.5 + 6, 12) for x, y, w in sp]).difference(km_land).difference(inland)
+    strait_ll = km_to_ll(strait)
+    recs = []
+    p = base("Inland Sea", "agreed", note="Sketch feature 3.", source="design6")
+    p.update(kid="SEA-0001", feature_type="sea", sketch_number=3, area_km2=area_km2(inland_ll), **label(inland_ll))
+    recs.append((inland_ll, p))
+    p = base(source="design6", notes="Winding strait joining the Inland Sea to the southern ocean.")
+    p.update(kid="SEA-0002", feature_type="strait", area_km2=area_km2(strait_ll), **label(strait_ll))
+    recs.append((strait_ll, p))
+    R["marine_regions"] = recs
+
+    # ------------------------------------------------------------------ named points
+    recs = []
+    sketch_type = {1: "gulf", 5: "region", 7: "region", 8: "region"}
+    for _, r in feats[feats.kind == "sketch feature"].sort_values("number").iterrows():
+        n = int(r.number)
+        if n not in sketch_type:
+            continue  # 2, 3, 4 and 6 are drawn as areas
+        p = base(r["name"], "agreed", note=f"Sketch feature {n}.", source="sketch")
+        p.update(feature_type=sketch_type[n], sketch_number=n)
+        recs.append((r.geometry, p))
+    sr = gpd.read_file(VEC / "sea_road.geojson")
+    for _, r in sr[sr.kind == "gate"].iterrows():
+        p = base(r["name"], "working", source=SOURCE, notes="Narrowest point of the sea road.")
+        p.update(feature_type="sea gate", measure=r.width_km, measure_unit="km wide")
+        recs.append((r.geometry, p))
+    pb = gpd.read_file(VEC / "plate_boundaries.geojson")
+    for _, r in pb[pb.geometry.geom_type == "Point"].iterrows():
+        p = base(r["name"], "working", source="design6", notes=r.note)
+        p.update(feature_type="triple junction")
+        recs.append((r.geometry, p))
+    p = base("Cradle river mouth", "working", source=SOURCE, notes="Mouth of the cradle river (sketch feature 5).")
+    p.update(feature_type="river mouth", sketch_number=5)
+    recs.append((cm, p))
+    for i, r in enumerate(recs):
+        r[1]["kid"] = kid("PNT", i + 1)
+    R["named_points"] = recs
+
+    # ------------------------------------------------------------------ tectonics, routes, territories, analysis
+    recs = []
+    plates = {"West-coast trench": "African / Australian", "South-west trench": "Antarctic / African",
+              "Channel collision zone": "Australian / Antarctic"}
+    for _, r in pb[pb.geometry.geom_type == "LineString"].iterrows():
+        p = base(r["name"], "working", source="design6", notes=r.note)
+        p.update(feature_type=r.kind, plates=plates.get(r["name"]), length_km=length_km(r.geometry))
+        recs.append((r.geometry, p))
+    for i, r in enumerate(recs):
+        r[1]["kid"] = kid("TEC", i + 1)
+    R["tectonic_lines"] = recs
+
+    road = sr[sr.kind == "sea road"].iloc[0]
+    p = base("Sea road", "working", source=SOURCE, notes="Cape-to-Australia corridor past Kreney (" + road["name"] + ").")
+    p.update(kid="RTE-0001", feature_type="sea road", length_km=length_km(road.geometry))
+    R["sea_routes"] = [(road.geometry, p)]
+
+    ter = gpd.read_file(VEC / "antarctic_territory.geojson").iloc[0]
+    p = base(ter["name"], "working", source="design6", notes=f"Claim wedge {ter.west_lon:.0f}E to {ter.east_lon:.0f}E.")
+    p.update(kid="TER-0001", feature_type="territorial claim", area_km2=area_km2(ter.geometry), **label(ter.geometry))
+    R["territories"] = [(ter.geometry, p)]
+
+    ar = gpd.read_file(VEC / "population_regions_draft.geojson")
+    recs = []
+    for i, r in ar.iterrows():
+        p = base(r["name"], "working", source="export6 population model")
+        p.update(kid=kid("ARG", i + 1), population_millions=r.population_millions, density_per_km2=r.density_per_km2,
+                 area_km2=area_km2(r.geometry), **label(r.geometry))
+        recs.append((r.geometry, p))
+    R["analysis_regions"] = recs
+
+    # ------------------------------------------------------------------ write
+    if out.exists():
+        out.unlink()
+    ds = IO.create_gpkg(out)
+    for name in S.LAYERS:
+        lyr = IO.create_layer(ds, name)
+        IO.install_rules(ds, name)
+        if R.get(name):
+            for g, p in R[name]:
+                for k in list(p):
+                    if isinstance(p[k], (np.floating,)):
+                        p[k] = float(p[k])
+                    elif isinstance(p[k], (np.integer,)):
+                        p[k] = int(p[k])
+            IO.add_features(lyr, R[name])
+        print(f"  {name:18s} {len(R.get(name, [])):5d}")
+    ds.ExecuteSQL("VACUUM")
+    ds = None
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    main()

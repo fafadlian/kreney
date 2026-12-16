@@ -19,3 +19,8 @@ generator/*.tif
 # Exported kit copies (rebuild with generator/export_kit.py)
 export/
 Kreney_project_kit.zip
+
+# GeoPackage lock files while QGIS has it open
+*.gpkg-wal
+*.gpkg-shm
+*.gpkg-journal

@@ -25,9 +25,14 @@ data/
     population_density_3km.tif    draft population model, people per km2 (sums to 300 million)
   kreney_projection.prj       the projection as WKT
   key_figures.json            areas, heights, widths and distances used in the atlas
+gis/                          the Kreney GIS: kreney.gpkg (master map with IDs and names), tools and data dictionary
 generator/                    Python scripts that build the terrain, climate, rivers, population and atlas
 atlas/                        the atlas web page and its images, as on the Kreney atlas artifact
 ```
+
+## The GIS (start here for new work)
+
+`gis/kreney.gpkg` is the master map. It holds every land mass, lake, river, catchment, peak, range and named place, each with a permanent ID (`RIV-0012`, `PEK-0001`, ...), name fields and coordinates. It also has empty, ready-made layers for settlements, provinces, roads, railways and ferries. See [gis/README.md](gis/README.md) for how to edit and name things, and [gis/DATA_DICTIONARY.md](gis/DATA_DICTIONARY.md) for every field. The GeoJSON and GeoTIFF files under `data/` are the generator snapshot it was seeded from.
 
 ## Coordinates
 
@@ -47,7 +52,7 @@ For working maps, set the QGIS project to this projection (take it from the elev
 
 ## Adding cities, roads and rail
 
-Create one GeoPackage, for example `kreney_human.gpkg`, with these layers (Layer > Create Layer > New GeoPackage Layer):
+These layers now exist in `gis/kreney.gpkg` (see `gis/DATA_DICTIONARY.md` for their full fields). The original plan was:
 
 | Layer | Geometry | Suggested fields |
 | --- | --- | --- |
