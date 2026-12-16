@@ -154,6 +154,8 @@ def up(a, order=1):
     return out
 cd_l = ndimage.distance_transform_edt(land) * RES
 drown = np.clip(1 - cd_l / 30, 0, 1)                      # near the coast, big valleys were drowned when the sea rose
+for (dx_, dy_, db_, dR_) in getattr(D, "STRAIT_DELTAS", []):            # but not where a delta has built out
+    drown *= np.clip((np.hypot(X - dx_, Y - dy_) - dR_ - 4) / 18, 0, 1)
 bigv = up(ndimage.gaussian_filter(np.clip((np.log1p(acc) - np.log1p(40000)) / 1.2, 0, 1), 1.0))
 Hn = H - up(inc) * (1 + 1.6 * drown * bigv)
 # fjords: in the glaciated south-west the biggest valleys were scoured into U-shaped troughs and drowned

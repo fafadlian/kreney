@@ -112,7 +112,7 @@ g.append(f'<circle class="city" cx="{mx / SCALE:.1f}" cy="{-my / SCALE:.1f}" r="
 for name, (gx, gy) in O["gates"].items():
     g.append(f'<circle class="gate" cx="{gx / SCALE:.1f}" cy="{-gy / SCALE:.1f}" r="8"/>')
 wg, eg = O["gates"]["West gate"], O["gates"]["East gate"]
-n = {k_: K(v) for k_, v in {"gulf": (925, 330), "alps": (575, 470), "arm": (880, 628), "sea": (1330, 425), "lake": (1440, 705),
+n = {k_: K(v) for k_, v in {"gulf": (925, 330), "alps": (575, 470), "arm": (880, 628), "sea": (1330, 425), "lake": (1300, 690),
                             "cradle": (1205, 540), "desert": (838, 712), "farm": (890, 470), "trop": (1478, 228), "strait": (1612, 640),
                             "south": (1330, 1010), "fjord": (905, 1175), "chan": (1250, 885), "afr": (330, 470), "aus": (1900, 250),
                             "ant": (560, 1395), "ocean": (1900, 1330), "arc": (345, 1065), "srange": (1560, 1172)}.items()}
@@ -123,7 +123,7 @@ T = [
     (px + 14 * SCALE, py - 3 * SCALE, f"Highest peak · {fmt(S['peak'])} m", "pt", 17, "start", None),
     (*n["sea"], "Inland Sea", "sea", 32, "middle", None),
     (n["sea"][0], n["sea"][1] - 17 * SCALE, f"{fmt(S['inland_sea'])} km²", "seas", 14, "middle", None),
-    (n["lake"][0], n["lake"][1] + 10, "Great Lake", "sea", 24, "middle", None),
+    (n["lake"][0], n["lake"][1] + 10, "Lake country", "sea", 24, "middle", None),
     (n["lake"][0], n["lake"][1] - 15 * SCALE, f"{fmt(S['lake'])} km², fresh", "seas", 13, "middle", None),
     (*n["strait"], "The Strait", "seas", 17, "middle", -70),
     (n["cradle"][0], n["cradle"][1] + 8, "Cradle lands", "reg", 25, "middle", None),

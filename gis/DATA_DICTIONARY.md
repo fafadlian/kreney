@@ -274,7 +274,7 @@ Draft regions behind the population table. Not provinces. IDs look like `ARG-000
 - **`range_type`** (Kind of upland): mountain range, hills, volcanic arc, plateau, escarpment
 - **`landform_type`** (Kind of landform region): basin, desert, plain, plateau, valley, delta, wetland, peninsula, region
 - **`marine_type`** (Kind of sea area): ocean, sea, gulf, bay, strait, channel, fjord, sound, lagoon, bank
-- **`point_type`** (Kind of named point): region, gulf, bay, cape, peninsula, strait, sea gate, pass, river mouth, triple junction, spring, waterfall, cave, landmark, other
+- **`point_type`** (Kind of named point): region, gulf, bay, cape, peninsula, strait, sea gate, pass, river mouth, triple junction, sea basin, island, archipelago, volcano, delta, lagoon, spring, waterfall, cave, landmark, other
 - **`tectonic_type`** (Kind of plate boundary): trench, collision zone, rift, spreading ridge, transform fault
 - **`route_type`** (Kind of sea route): sea road, shipping lane, ferry route, historic route
 - **`territory_type`** (Kind of territory): national territory, territorial claim, dependency, maritime zone

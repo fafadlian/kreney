@@ -200,9 +200,13 @@ for rv in HM["rivers"]:
 mouth = best[1]["p"][-1]
 _lk = M["lake"]; _ll, _ln = ndimage.label(_lk)
 _ids = set()
-for _poly, _o, _nm in D.LAKES:
-    _rp = Polygon(_poly).representative_point()
-    _ids.add(_ll[rc(_rp.x, _rp.y)])
+import shapely as _shp
+from shapely.ops import unary_union as _uu
+for _polys, _o, _nm, _rp in D.LAKES:                  # the lake that overlaps the drawn outline most
+    _g = _uu([Polygon(q).buffer(0) for q in _polys])
+    _in = _shp.contains_xy(_g, X3, Y3) & (_ll > 0)
+    if _in.any():
+        _ids.add(int(np.bincount(_ll[_in]).argmax()))
 _ids.discard(0)
 great_lake = round(float(np.isin(_ll, list(_ids)).sum()) * CS * CS, -3) if _ids else 0
 _A = np.load("stageA_main.npz"); inland_sea = float(((~landM) & (_A["d_is"] < 50) & (np.linspace(ym1, ym0, landM.shape[0])[:, None] > 300)).sum()) * RM * RM

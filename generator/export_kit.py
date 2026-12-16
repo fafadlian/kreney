@@ -120,17 +120,21 @@ n_land = write_geojson("land", land_feats, "Kreney land polygons (coastline). pa
 lab, nl = ndimage.label(lake3)
 lake_feats = []
 gl_ids = set()
-for _poly, _o, _nm in D.LAKES:
-    _rp = Polygon(_poly).buffer(-2).representative_point() if Polygon(_poly).buffer(-2).area > 0 else Polygon(_poly).representative_point()
-    gl_ids.add(lab[int((ym1 - _rp.y) / 3), int((_rp.x - xm0) / 3)])
+gl_name = {}
+import shapely as _shp
+for _polys, _o, _nm, _rp in D.LAKES:                  # the lake that overlaps the drawn outline most
+    _g = unary_union([Polygon(q).buffer(0) for q in _polys])
+    _in = _shp.contains_xy(_g, X3, Y3) & (lab > 0)
+    if _in.any():
+        _id = int(np.bincount(lab[_in]).argmax()); gl_ids.add(_id); gl_name.setdefault(_id, _nm)
 gl_ids.discard(0)
 for i in range(1, nl + 1):
     m = lab == i
     wet = float(P3[m].mean())
     for pg in polys_from_mask(m, EXT3, 3.0, 20.0, 1.0):
         kind = "salt lake" if wet < 300 else "freshwater lake"
-        nm = "Great Lakes (working name)" if i in gl_ids else ""
-        lake_feats.append((pg, {"kind": kind, "name": nm, "area_km2": round(pg.area, -1)}))
+        nm = "Lake country (working name)" if i in gl_ids else ""
+        lake_feats.append((pg, {"kind": kind, "name": nm, "area_km2": round(pg.area, -1), "note": gl_name.get(i, "") if i in gl_ids else ""}))
 n_lake = write_geojson("lakes", lake_feats, "Lakes. kind = freshwater lake / salt lake.")
 
 # rivers: every mapped stream with its flow; 'major' marks the ones shown on the atlas
@@ -170,7 +174,7 @@ for i, sg in enumerate(D.RIFT):
     plate_feats.append((LineString(sg), {"kind": "rift", "name": f"Channel rift segment {i + 1}", "note": "Mainland and southern block pull apart"}))
 for i, tf in enumerate(D.RIFT_TRANSFORMS):
     plate_feats.append((LineString(tf), {"kind": "transform fault", "name": f"Channel transform {i + 1}", "note": "Offsets the rift segments; earthquakes"}))
-plate_feats.append((LineString(D.STRAIT[:, :2] if hasattr(D.STRAIT, "shape") else [p[:2] for p in D.STRAIT]), {"kind": "rift", "name": "Strait rift arm", "note": "Northern rift arm: pull-apart basins from the channel to the Inland Sea"}))
+plate_feats.append((LineString([p[:2] for p in D.STRAIT_SPINE_KM]), {"kind": "rift", "name": "Strait rift arm", "note": "Northern rift arm: the strait sea, basins and narrows from the channel to the Inland Sea"}))
 for nm, stair in (("African-Antarctic ridge", D.SW_RIDGE), ("Eastern ridge", D.EAST_RIDGE)):
     for i, (kind, ln) in enumerate(stair):
         plate_feats.append((LineString(ln), {"kind": "spreading ridge" if kind == "ridge" else "transform fault",
@@ -186,10 +190,12 @@ n_sea = write_geojson("sea_road", sea_feats, "Shipping corridor through the main
 L = O["labels"]
 pts = [
     (D.k((925, 330)), 1, "North Gulf"), (D.k((610, 470)), 2, "Northern Kreneyan Alps"), (D.k((1330, 425)), 3, "Inland Sea"),
-    (D.k((1440, 705)), 4, "Great Lake"), (D.k((1205, 540)), 5, "Cradle lands"), (D.k((838, 712)), 6, "Desert basin"),
+    (D.k((1318, 662)), 4, "Lake country"), (D.k((1205, 540)), 5, "Cradle lands"), (D.k((838, 712)), 6, "Desert basin"),
     (D.k((890, 470)), 7, "Breadbasket plains"), (D.k((1530, 170)), 8, "Tropical north-east"),
 ]
 feat_feats = [(Point(*p), {"kind": "sketch feature", "number": n, "name": nm}) for p, n, nm in pts]
+for (fx, fy, fk, fl, fn) in D.STRAIT_FEATURES:
+    feat_feats.append((Point(fx, fy), {"kind": "strait " + fk, "name": fl + " (working name)", "note": fn}))
 feat_feats.append((Point(*L["peak"]), {"kind": "summit", "name": "Highest peak (volcano)", "elevation_m": O["stats"]["peak"]}))
 for v in L["spv"]:
     if tuple(v) != tuple(L["peak"]):

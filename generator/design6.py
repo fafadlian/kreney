@@ -49,30 +49,126 @@ SEA_ISLES = [K([(1352,305),(1372,300),(1380,325),(1368,360),(1352,350)]),
              K([(1268,445),(1285,438),(1292,462),(1276,480)]),
              K([(1350,432),(1372,428),(1388,452),(1380,482),(1360,475)]),
              K([(945,312),(962,306),(968,322),(952,328)])]          # island in the North Gulf
-# winding strait from the Inland Sea to the south coast: (x, y, width km)
-STRAIT = [k(p[:2]) + (w * SC,) for p, w in zip(
-    [(1442,418),(1478,462),(1518,506),(1556,556),(1586,612),(1604,668),(1616,726),(1632,780),(1640,800)],
-    [70, 44, 58, 36, 52, 40, 48, 60, 80])]
-STRAIT_ISLES = [k((1520,505)) + (16,), k((1604,680)) + (11,)]
-# the Great Lakes (4): a chain of lakes in sags on the rift's western flank, at stepped levels, joined by straits and
-# rivers, draining over a falls into the lowest lake and out to the sea.  (outline in sketch px, level offset m, name)
-_L1 = [(1240,628),(1255,610),(1285,602),(1320,598),(1350,590),(1385,586),(1415,592),(1440,605),(1436,618),(1412,622),
-       (1392,630),(1372,646),(1355,652),(1342,640),(1340,618),(1333,617),(1325,634),(1300,640),(1275,646),(1255,642)]
-_L2 = [(1410,665),(1426,660),(1438,668),(1442,692),(1446,722),(1442,752),(1432,778),(1418,788),(1408,776),(1410,750),
-       (1404,728),(1392,716),(1380,700),(1378,690),(1386,692),(1398,706),(1402,690),(1404,675)]
-_STR23 = [(1432,670),(1446,658),(1460,662),(1456,674),(1442,676)]
-_L3 = [(1452,662),(1470,648),(1495,642),(1520,646),(1535,660),(1538,682),(1528,704),(1512,722),(1494,730),(1480,722),
-       (1474,700),(1462,686),(1455,676)]
-_L3B = [(1526,646),(1548,630),(1566,640),(1568,662),(1556,676),(1542,670),(1534,662)]
-_LSC = [(1478,742),(1492,734),(1504,742),(1498,754),(1484,756)]
-_L4 = [(1445,800),(1462,788),(1490,775),(1518,760),(1538,748),(1548,752),(1540,764),(1515,780),(1488,795),(1462,808),(1448,810)]
-_L5 = [(1440,838),(1465,828),(1500,826),(1528,832),(1540,842),(1525,852),(1495,856),(1465,856),(1445,850)]
-LAKES = [(K(_L1), 15, "upper lake"), (K(_L2), 0, "long lake"), (K(_STR23), 0, "strait"), (K(_L3), 0, "middle lake"),
-         (K(_L3B), 0, "bay lobe"), (K(_LSC), -3, "small lake"), (K(_L4), -6, "shallow lake"), (K(_L5), -85, "lower lake")]
-LAKE = K(_L3)                       # kept for old references
+import math as _m
+def _cm_open(P, step):
+    """Catmull-Rom through tuples (x, y, ...) in km; every component is interpolated."""
+    out, n = [], len(P)
+    for i in range(n - 1):
+        p0, p1, p2, p3 = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, n - 1)]
+        m = max(2, int(_m.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step))
+        for j in range(m):
+            t = j / m; t2 = t * t; t3 = t2 * t
+            out.append(tuple(0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+                             for a, b, c, d in zip(p0, p1, p2, p3)))
+    out.append(tuple(P[-1]))
+    return out
+
+def _wob(s, seed, scale):
+    """Smooth deterministic wobble along arc length s (km), about -1..1, with waves of `scale` km and shorter."""
+    import random as _r
+    g = _r.Random(seed); out = 0.0
+    for f, a in ((1.0, 0.55), (1.9, 0.3), (3.7, 0.15)):
+        out += a * _m.sin(2 * _m.pi * s * f / scale + g.uniform(0, 6.3))
+    return out
+
+def ribbon(pts, caps=(False, True), step=2.5, wob=0.0, seed=0, scale=40.0, wob_km=0.0):
+    """Water along a spine. pts: (px, py, width right of travel km, width left of travel km[, extra...]).
+    wob: bays and headlands, as a fraction of the width (plus wob_km), varying along the spine on each side.
+    Returns (quads, spine) in km: quads to fill (their union is the water), spine = (x, y, wr, wl, extra...)."""
+    S = _cm_open([k(p[:2]) + tuple(p[2:]) for p in pts], step)
+    quads, side, s_ = [], [], 0.0
+    for i, p in enumerate(S):
+        a, b = S[max(i - 1, 0)], S[min(i + 1, len(S) - 1)]
+        tx, ty = b[0] - a[0], b[1] - a[1]; L = _m.hypot(tx, ty) or 1.0; tx, ty = tx / L, ty / L
+        rx, ry = ty, -tx                                          # right of travel
+        if i:
+            s_ += _m.hypot(p[0] - S[i - 1][0], p[1] - S[i - 1][1])
+        wr = max(p[2] * (1 + wob * _wob(s_, seed, scale)) + wob_km * _wob(s_, seed + 7, scale * 0.6), 0.8)
+        wl = max(p[3] * (1 + wob * _wob(s_, seed + 1, scale)) + wob_km * _wob(s_, seed + 9, scale * 0.6), 0.8)
+        side.append(((p[0] + wr * rx, p[1] + wr * ry), (p[0] - wl * rx, p[1] - wl * ry)))
+    for i in range(len(S) - 1):
+        quads.append([side[i][0], side[i + 1][0], side[i + 1][1], side[i][1]])
+    for end, on in ((0, caps[0]), (-1, caps[1])):
+        if on:
+            p = S[end]; r_ = (max(p[2], 0.8) + max(p[3], 0.8)) / 2
+            (ax, ay), (bx, by) = side[end]; cx, cy = (ax + bx) / 2, (ay + by) / 2
+            quads.append([(cx + r_ * _m.cos(2 * _m.pi * j / 16), cy + r_ * _m.sin(2 * _m.pi * j / 16)) for j in range(16)])
+    return quads, S
+
+def lake_arm(pts, seed):
+    """A lake arm: (px, py, full width km) -> quads with rounded ends, its shores lobed independently."""
+    return ribbon([(x, y, w / 2, w / 2) for x, y, w in pts], caps=(True, True), wob=0.3, seed=seed, scale=40.0, wob_km=1.5)[0]
+
+# ---- the strait sea: the third rift arm, opened into a narrow young sea of basins, narrows, gulfs and islands
+# spine from the Inland Sea south-east to the ocean: (px, py, width west km, width east km, depth m)
+# (west is to the right of travel, east to the left)
+STRAIT_SPINE = [
+ (1424,398, 12,12,  60), (1446,414,  6, 6,  55), (1462,424,  5, 6,  50), (1473,440,  6, 5,  60),   # Inner Narrows
+ (1484,455, 16,13, 300), (1500,466, 27,19, 650), (1516,476, 22,15, 600), (1526,492, 9, 8, 250),   # First Basin
+ (1529,508,  5, 5,  90), (1537,524,  5, 6,  80), (1548,540,  6, 5, 100),                          # Middle Narrows
+ (1558,557, 24,12, 700), (1562,578, 62,22,1300), (1566,602, 80,30,1600), (1575,628, 66,40,1500),  # Main Basin
+ (1590,652, 34,30,1100), (1597,676, 12,18, 400),                                                  # the Waist
+ (1595,700, 30,26,1700), (1605,722, 38,22,2100), (1618,744, 14,12, 900),                           # Southern Basin
+ (1626,762,  8, 9, 280), (1634,782, 12,13, 350), (1642,806, 30,30,1200),                           # Outer Gate and sill
+]
+# side gulfs: (px, py, width right, width left, depth)
+STRAIT_GULFS = [
+ [(1556,592, 14,14, 900), (1534,582, 15,13, 700), (1512,572, 12,11, 450), (1494,563, 7, 7, 120)],    # West Gulf
+ [(1614,726, 8, 8, 700), (1622,705, 8, 9, 500), (1627,680, 7, 7, 350), (1624,656, 5, 5, 150)],       # East Sound
+ [(1508,470, 7, 7, 300), (1500,450, 6, 6, 200), (1492,436, 4, 4, 60)],                               # a bay off the First Basin
+]
+_sq, _ss = ribbon([p[:4] for p in STRAIT_SPINE], caps=(False, False), wob=0.32, seed=5, scale=55.0, wob_km=2.5)
+STRAIT_POLYS = list(_sq)
+STRAIT_SPINE_KM = ribbon([p for p in STRAIT_SPINE], caps=(False, False), step=3.0)[1]   # (x, y, ww, we, depth)
+STRAIT_GULF_KM = []
+for g in STRAIT_GULFS:
+    q_, s_ = ribbon(g, caps=(False, True), wob=0.3, seed=11 + len(STRAIT_GULF_KM), scale=30.0, wob_km=1.5)
+    STRAIT_POLYS += q_; STRAIT_GULF_KM.append(s_)
+# the old interface: the spine with a total width
+STRAIT = [(p[0], p[1], p[2] + p[3]) for p in STRAIT_SPINE_KM[::4]]
+STRAIT_ISLES = []
+# islands of the strait sea: (px, py, length km, width km, bearing, peak m, kind)
+STRAIT_ISLANDS = [
+ (1554,606, 62, 20, 158, 1400, "horst"),         # the long island: a tilted block in the Main Basin
+ (1541,586, 15,  7, 150,  300, "horst"), (1548,632, 12,  6, 170, 250, "horst"),
+ (1586,628, 14,  7, 140,  350, "horst"), (1578,642,  9,  5, 120, 200, "horst"), (1592,612,  8, 4, 160, 150, "horst"),
+ (1501,469, 14,  7, 120,  250, "horst"),         # in the First Basin
+ (1598,708, 18,  8, 150,  450, "horst"), (1612,718,  8,  4, 100, 150, "horst"),
+]
+STRAIT_ISLANDS = [k(p[:2]) + (p[2], p[3], p[4], p[5], p[6]) for p in STRAIT_ISLANDS]
+# a rift volcano in the Waist: a ring island around a flooded caldera, breached to the south-west
+# (px, py, outer radius km, rim height m, caldera radius km, breach bearing)
+STRAIT_CALDERA = k((1585,662)) + (11.0, 650, 5.5, 225)
+# deltas where the big rivers reach the strait sea: (px, py, bearing seaward, radius km)
+STRAIT_DELTAS = [k((1496,566)) + (110, 16.0), k((1582,712)) + (90, 11.0)]
+# a barrier lagoon on the west shore of the Main Basin: (px, py, shore bearing, length km, depth inland km)
+STRAIT_LAGOON = k((1529,624)) + (168, 55.0, 16.0)
+
+# ---- the lake country: lakes in fault sags on the rift's western flank, at different levels, some joined by
+# narrows, others by rivers.  each lake: (arms [(px, py, width km)...], level offset m, label)
+_LK_MAIN = [
+ [(1198,612,12),(1216,616,36),(1240,622,54),(1262,634,66),(1286,644,84),(1310,656,90),(1332,668,72),(1348,682,44),
+  (1356,698,18),(1358,708,7)],
+ [(1330,664,40),(1352,654,46),(1374,644,34),(1394,630,40),(1412,616,22),(1424,602,8)],
+ [(1258,632,22),(1252,612,16),(1244,598,8)], [(1306,650,26),(1312,630,16),(1305,616,8)],
+ [(1280,652,34),(1276,670,26),(1282,682,10)],
+]
+_LK_FINGER = [[(1448,574,5),(1452,590,12),(1460,604,20),(1458,624,14),(1466,644,22),(1464,664,16),(1468,680,12),
+               (1460,698,14),(1456,714,5)]]
+_LK_TWIN = [[(1366,750,10),(1382,754,40),(1400,762,42),(1414,771,10)], [(1412,770,7),(1423,777,6),(1432,783,7)],
+            [(1430,781,10),(1445,789,34),(1461,795,30),(1474,798,8)]]
+_LK_LOW = [[(1474,838,14),(1492,842,26),(1510,838,22),(1524,846,12)], [(1498,846,14),(1503,862,10)]]
+_LK_UP = [[(1152,646,12),(1170,652,34),(1190,660,32),(1206,674,12)], [(1178,656,16),(1186,636,12),(1182,624,6)]]
+def _lk(arms, seed):
+    return [q for i, a in enumerate(arms) for q in lake_arm(a, seed + 13 * i)]
+LAKES = [(_lk(_LK_MAIN, 1), 0, "main lake", k((1318,662))), (_lk(_LK_FINGER, 2), 35, "finger lake", k((1463,628))),
+         (_lk(_LK_TWIN, 3), -20, "twin lakes", k((1400,762))), (_lk(_LK_LOW, 4), -70, "low lake", k((1492,842))),
+         (_lk(_LK_UP, 5), 60, "upland lake", k((1180,656)))]
+LAKE = None                         # old references
 LAKE_ISLE = k((1470,740)) + (0,)    # unused
 # islands in the lakes: (px, py, length km, width km, bearing)
-LAKE_ISLES = [k((1396,600)) + (36, 9, 62), k((1529,656)) + (34, 8, 128), k((1300,622)) + (14, 6, 80)]
+LAKE_ISLES = [k((1312,660)) + (40, 16, 120), k((1268,636)) + (16, 7, 70), k((1376,646)) + (14, 6, 50),
+              k((1396,762)) + (12, 6, 100)]
 
 # new coastal islands with a geological reason each: (px, py, length km, width km, bearing, peak m, kind)
 NEW_ISLANDS = [
@@ -139,10 +235,8 @@ RIFT = [K([(650,948),(830,940)]), K([(830,965),(1010,955)]), K([(1010,925),(1180
         K([(1400,922),(1630,915)]), K([(1630,950),(1810,945)]), K([(1810,895),(1960,885)]), K([(1960,862),(2140,850)])]
 RIFT_TRANSFORMS = [[RIFT[i][-1], RIFT[i + 1][0]] for i in range(len(RIFT) - 1)]
 RIFT_JUNCTION = k((1632,905))
-# third rift arm: pull-apart basins from the Inland Sea down the eastern strait to the rift junction
+# (the third rift arm, the strait sea, is drawn above with the lakes)
 # (fraction along the old strait path, length km, width km, sideways offset km)
-STRAIT_BASINS = [(0.07, 130, 58, 8), (0.26, 150, 32, -11), (0.46, 175, 70, 14), (0.67, 160, 38, -9), (0.87, 160, 55, 8)]
-STRAIT_NARROW = 13.0                      # km, the narrowest passage between basins
 RIFT_SHOULDER = (420, 900)               # uplift of the west and east flanks of the strait, m
 # rift volcanoes on small islands along the axis (px, py, height, radius km, status)
 RIFT_VOLCANOES = [(900,951, 900, 12, "dormant"), (1395,902, 1300, 16, "active"), (1640,925, 1100, 14, "active")]
@@ -214,3 +308,24 @@ COAST_ISLES = []
 FJORDS = [(k((540,0))[0], k((770,0))[0], k((0,880))[1], k((0,700))[1], 30, 70),      # southern tip of the Alps (ice-age troughs)
           (k((630,0))[0], k((1045,0))[0], k((0,1310))[1], k((0,880))[1], 22, 95),    # south-west islands: the drowned end of the Alps
           (k((1190,0))[0], k((1560,0))[0], k((0,1460))[1], k((0,1165))[1], 24, 85)]  # southern island's south-west
+
+# ---- the strait sea's parts, for the atlas and the GIS: (px, py, kind, label, note)
+STRAIT_FEATURES = [
+ (1452,420, "strait", "Inner Narrows", "Twisting 10-12 km channel from the Inland Sea; a shallow sill (about 50 m) keeps the Inland Sea brackish"),
+ (1504,468, "basin", "First Basin", "Small pull-apart basin, about 650 m deep, with one island"),
+ (1534,524, "strait", "Middle Narrows", "10 km wide and about 80 m deep at its sill; strong currents"),
+ (1566,602, "basin", "Main Basin", "The widest part of the strait sea, about 110 km across and 1,600 m deep"),
+ (1508,572, "gulf", "West Gulf", "A rift gulf along a transfer fault; a big river builds a delta at its head"),
+ (1554,606, "island", "Long Island", "A tilted fault block, about 60 km long, steep on its east side"),
+ (1572,630, "archipelago", "Block islands", "Small islands on the tops of drowned fault blocks"),
+ (1585,662, "volcano", "Caldera island", "Rift volcano: a ring island around a flooded caldera, breached to the south-west"),
+ (1597,676, "strait", "The Waist", "Constriction between a west-shore cape and the East peninsula; about 400 m deep"),
+ (1612,676, "peninsula", "East peninsula", "A long block between the strait sea and the East Sound"),
+ (1625,690, "gulf", "East Sound", "Narrow fjord-like sound behind the East peninsula, along a parallel fault"),
+ (1605,722, "basin", "Southern Basin", "The deepest basin, about 2,100 m"),
+ (1527,624, "lagoon", "Barrier lagoon", "A shallow lagoon closed off by a sand spit, with one inlet"),
+ (1496,566, "delta", "West Gulf delta", "River delta at the head of the West Gulf"),
+ (1582,712, "delta", "Southern delta", "Smaller delta on the west shore of the Southern Basin"),
+ (1630,770, "strait", "Outer Gate", "The strait sea's 17 km mouth to the ocean, over a sill about 280 m deep"),
+]
+STRAIT_FEATURES = [k(p[:2]) + tuple(p[2:]) for p in STRAIT_FEATURES]

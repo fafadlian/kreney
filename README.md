@@ -2,7 +2,7 @@
 
 Everything needed to keep building Kreney: the map as real geographic data, the scripts that generate it, and the current atlas page. The agreed facts live in the separate **Kreney world bible** document; this kit is the geography behind it.
 
-Version: 16 December 2026 (terrain v7.1: the rift plate story, the Great Lakes and natural coasts, see below).
+Version: 17 December 2026 (terrain v7.2: the rift plate story, the strait sea, the lake country and natural coasts, see below).
 
 ## What is inside
 
@@ -10,7 +10,7 @@ Version: 16 December 2026 (terrain v7.1: the rift plate story, the Great Lakes a
 data/
   vectors/                    GeoJSON, longitude/latitude (WGS84)
     land.geojson              coastline polygons; part = mainland / southern island / island / plateau island
-    lakes.geojson             freshwater and salt lakes (the Great Lake is named)
+    lakes.geojson             freshwater and salt lakes (the lake country's lakes are marked)
     rivers.geojson            drainage model; class = major (shown on the atlas) or minor; flow_index
     plate_boundaries.geojson  trenches, collision zone, triple junction
     sea_road.geojson          the Cape-to-Australia corridor and the West and East gates (with widths)
@@ -32,7 +32,7 @@ atlas/                        the atlas web page and its images, as on the Krene
 
 ## Plate story (v7)
 
-The African plate is born at a spreading ridge in the south-west ocean and moves north-east. It dives under the mainland at the west-coast trench (which built the volcanic Northern Kreneyan Alps) and under the southern block at the south-west trench (arc volcanoes on the fjord islands). A hotspot on the African plate has left a chain of shield volcanoes, active at the south-west end and older toward the trench. The mainland and the southern block (southern island, south-west islands, far-south plateau) are pulling apart along a young rift: the channel, split into segments by transform faults and dotted with tilted fault-block islands and a few rift volcanoes. A third rift arm runs north up the strait to the Inland Sea as a chain of pull-apart basins, with a lifted east shore. The Great Lakes, five lakes at stepped levels joined by straits and rivers, fill sags on the rift's western flank and drain over a falls into the lowest lake and on to the sea. Coastal islands each have a cause: forearc islands off the west coast, drowned ridges, and reef and barrier islands in the tropical north. The southern hotspot has a trail of older cones running south-south-east, and the far-south islands sit on an oceanic plateau like Kerguelen.
+The African plate is born at a spreading ridge in the south-west ocean and moves north-east. It dives under the mainland at the west-coast trench (which built the volcanic Northern Kreneyan Alps) and under the southern block at the south-west trench (arc volcanoes on the fjord islands). A hotspot on the African plate has left a chain of shield volcanoes, active at the south-west end and older toward the trench. The mainland and the southern block (southern island, south-west islands, far-south plateau) are pulling apart along a young rift: the channel, split into segments by transform faults and dotted with tilted fault-block islands and a few rift volcanoes. A third rift arm runs north to the Inland Sea and has opened into a narrow young sea, the strait sea: twisting narrows over shallow sills, a small first basin, a wide main basin with a long fault-block island and a scatter of block islets, a rift gulf to the west with a delta at its head, a ring-shaped caldera island, a waist where a cape and a long peninsula pinch it, a fjord-like sound behind that peninsula, a deep southern basin, and a narrow outer gate to the ocean. Its west shore has a barrier lagoon; its east shore is the lifted, steep rift shoulder. The lake country fills fault sags on the rift's western flank: a large branching lake with islands, a long narrow fault lake, a pair of twin lakes joined by a short neck, a shallow low lake near the coast and a small upland lake, each at its own level and linked by rivers. Coastal islands each have a cause: forearc islands off the west coast, drowned ridges, and reef and barrier islands in the tropical north. The southern hotspot has a trail of older cones running south-south-east, and the far-south islands sit on an oceanic plateau like Kerguelen.
 
 ## The GIS (start here for new work)
 
@@ -81,6 +81,6 @@ python3 build_page6.py                                        # atlas/index.html
 python3 export_kit.py                                         # a fresh copy of this kit in ../export
 ```
 
-- `design6.py` holds the design: outlines traced from the sketch, mountain chains, volcanoes, the strait, the lake, the desert basin, the island chain, fjord zones and the plate lines. Change the geography there.
+- `design6.py` holds the design: outlines traced from the sketch, mountain chains, volcanoes, the strait sea and its features, the lake country, the desert basin, the island chain, fjord zones and the plate lines. Change the geography there.
 - `gen6.py` builds the height field, `render6.py` the climate, rivers and shaded relief, `export6.py` the population model and figures.
 - All randomness uses fixed seeds, so the same design gives the same map.

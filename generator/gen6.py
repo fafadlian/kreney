@@ -112,49 +112,28 @@ def cone(x, y, h, r, crater=True):
 # ---------------------------------------------------------------- 1. crust from the organic outlines
 P = [Perlin(500 + k) for k in range(18)]
 main = raster([D.MAIN]) & ~raster([D.INLAND_SEA])
-# the strait is the third arm of the rift: a chain of pull-apart basins, offset left and right, joined by narrows
-sp = catmull([tuple(p[:2]) for p in D.STRAIT], closed=False, step=3)
+# the strait sea is the third arm of the rift: basins, narrows and side gulfs, drawn as ribbons along a spine
+sp = np.array([p[:2] for p in D.STRAIT_SPINE_KM], float)
 ssp = np.r_[0, np.cumsum(np.hypot(*np.diff(sp, axis=0).T))]
 s_tan = np.gradient(sp, axis=0); s_tan /= np.linalg.norm(s_tan, axis=1, keepdims=True)
 s_nrm = np.stack([s_tan[:, 1], -s_tan[:, 0]], 1)
 s_nrm *= np.sign(s_nrm[:, :1] + 1e-9)                   # normals point east
-def s_at(f):
-    i = int(np.clip(np.searchsorted(ssp, f * ssp[-1]), 0, len(sp) - 1))
-    return sp[i], s_tan[i], s_nrm[i]
-basins, thal, horsts = [], [], []
-_rb = np.random.default_rng(71)
-for bi, (f, L, W, off) in enumerate(D.STRAIT_BASINS):
-    c, t, n = s_at(f); c = c + off * n
-    pts = []
-    for side in (1, -1):
-        for u in (np.linspace(-0.5, 0.5, 23) if side == 1 else np.linspace(0.5, -0.5, 23)):
-            hw = W / 2 * max(0.0, 1 - abs(2 * u) ** 1.5) ** 0.75 * (1 + 0.18 * _rb.uniform(-1, 1))
-            pts.append(tuple(c + u * L * t + side * hw * n))
-    basins.append(pts)
-    if W > 60:                                          # a horst island in the widest basins
-        hc = c + 0.22 * W * n * (1 if off < 0 else -1) * -1
-        horsts.append((hc, t, L * 0.32, 5.5))
+strait = raster(D.STRAIT_POLYS, smooth=False)
 im = Image.new("L", (NX, NY), 0); dr = ImageDraw.Draw(im)
-for b in basins:
-    dr.polygon(to_px(b), fill=255)
-for (px_, py_) in sp:
-    cx, cy = (px_ - x0) / RES, (y1 - py_) / RES; r = D.STRAIT_NARROW / 2 / RES
-    dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-strait = np.array(im) > 127
-im = Image.new("L", (NX, NY), 0); dr = ImageDraw.Draw(im)
-for (px_, py_) in sp:
-    cx, cy = (px_ - x0) / RES, (y1 - py_) / RES; r = D.STRAIT_NARROW / 2 / RES
-    dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+for line in [D.STRAIT_SPINE_KM] + D.STRAIT_GULF_KM:
+    for p in line:                                      # a channel along every spine keeps the narrows open
+        cx, cy = (p[0] - x0) / RES, (y1 - p[1]) / RES; r = max(2.2, 0.35 * min(p[2], p[3])) / RES
+        dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
 thalweg = np.array(im) > 127
-strait_in = ndimage.distance_transform_edt(strait).astype(np.float32) * RES      # km inside the basins
+strait |= thalweg
+strait_in = ndimage.distance_transform_edt(strait).astype(np.float32) * RES      # km inside the sea
+# the depth the floor reaches along each spine (sills in the narrows, deep basins), by nearest spine point
+_st_pts = np.array([p[:2] for p in D.STRAIT_SPINE_KM] + [p[:2] for g in D.STRAIT_GULF_KM for p in g], float)
+_st_dep = np.array([p[4] for p in D.STRAIT_SPINE_KM] + [p[4] for g in D.STRAIT_GULF_KM for p in g], float)
 isl = np.zeros_like(main)
-for (hc, t, L, W) in horsts:
-    u = (X - hc[0]) * t[0] + (Y - hc[1]) * t[1]; v = -(X - hc[0]) * t[1] + (Y - hc[1]) * t[0]
-    isl |= (u / (L / 2)) ** 2 + (v / W) ** 2 < 1
-isl &= ~thalweg
 main = (main & ~strait) | isl | raster(D.SEA_ISLES)
 second = raster([D.SECOND])
-lake_m = raster([l[0] for l in D.LAKES])
+lake_m = raster([q for l in D.LAKES for q in l[0]], smooth=False)
 SCL = getattr(D, 'SC', 1.0)
 basin_m = raster([D.BASIN])
 
@@ -233,7 +212,8 @@ coast_isles = raster([ell_poly(*c[:5], seed=40 + i) for i, c in enumerate(D.ISLA
 # natural islands: an elongated core broken up by noise, so no two look alike and none is an oval
 _n1 = fbm(P[12], X, Y, 22, 4, offset=3.3); _n2 = fbm(P[13], X, Y, 7, 3, offset=1.1)
 nat_isles = np.zeros_like(main); nat_relief = np.zeros_like(X)
-for i, (cx, cy, L, W, b, h, kind) in enumerate(D.NEW_ISLANDS):
+st_isl = np.zeros_like(main)
+for i, (cx, cy, L, W, b, h, kind) in enumerate(D.NEW_ISLANDS + D.STRAIT_ISLANDS):
     t = math.radians(b); ux, uy = math.sin(t), math.cos(t)
     m_ = 1.6 * L / 2 + 20
     c0 = max(0, int((cx - m_ - x0) / RES)); c1 = min(NX, int((cx + m_ - x0) / RES) + 1)
@@ -252,22 +232,22 @@ for i, (cx, cy, L, W, b, h, kind) in enumerate(D.NEW_ISLANDS):
         f = 1 - rr ** 3 + 0.15 * _n2[r0:r1, c0:c1]
     sub = f > 0
     nat_isles[r0:r1, c0:c1] |= sub
+    if i >= len(D.NEW_ISLANDS):
+        st_isl[r0:r1, c0:c1] |= sub
     hh = h * np.clip(f, 0, 1) ** (0.6 if kind != "barrier" else 2.0)
     nat_relief[r0:r1, c0:c1] = np.maximum(nat_relief[r0:r1, c0:c1], hh)
 base = main | second | coast_isles
 sd = (ndimage.distance_transform_edt(base) - ndimage.distance_transform_edt(~base)).astype(np.float32) * RES
-protect = np.ones_like(X)
-for (sx_, sy_, _w) in D.STRAIT:
-    protect *= 1 - 0.6 * np.exp(-((X - sx_) ** 2 + (Y - sy_) ** 2) / (2 * 90 ** 2))      # the strait keeps its course
-rough = np.ones_like(X)
-for (sx_, sy_, _w) in D.STRAIT:
-    rough *= 1 - 0.25 * np.exp(-((X - sx_) ** 2 + (Y - sy_) ** 2) / (2 * 90 ** 2))       # but its banks stay rough
+_dsp = cKDTree(sp).query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1)[0].reshape(X.shape).astype(np.float32)
+protect = 1 - 0.85 * np.exp(-(_dsp / 110) ** 2)          # the strait sea keeps its course
+cprot = 1 - 0.45 * np.exp(-(_dsp / 80) ** 2)            # but its shores still get bays and capes
+rough = 1 - 0.25 * np.exp(-(_dsp / 90) ** 2)
 wx = (75 * fbm(P[0], X, Y, 520, 3) + 26 * fbm(P[0], X, Y, 140, 3, offset=7.7)) * protect
 wy = (75 * fbm(P[1], X, Y, 520, 3, offset=3.3) + 26 * fbm(P[1], X, Y, 140, 3, offset=1.9)) * protect
 Xw, Yw = X + wx, Y + wy
 ctype = np.clip(0.55 + 1.3 * fbm(P[11], X, Y, 420, 2, offset=2.9), 0.12, 1.35)          # indented here, smooth beach coast there
-cwx = (38 * fbm(P[12], X, Y, 60, 3, offset=8.1) + 10 * fbm(P[12], X, Y, 17, 3, offset=4.4)) * ctype * protect
-cwy = (38 * fbm(P[13], X, Y, 60, 3, offset=2.6) + 10 * fbm(P[13], X, Y, 17, 3, offset=9.2)) * ctype * protect
+cwx = (38 * fbm(P[12], X, Y, 60, 3, offset=8.1) + 10 * fbm(P[12], X, Y, 17, 3, offset=4.4)) * ctype * np.maximum(protect, cprot)
+cwy = (38 * fbm(P[13], X, Y, 60, 3, offset=2.6) + 10 * fbm(P[13], X, Y, 17, 3, offset=9.2)) * ctype * np.maximum(protect, cprot)
 sdw = ndimage.map_coordinates(sd, [(y1 - Yw - cwy) / RES - 0.5, (Xw + cwx - x0) / RES - 0.5], order=1, mode="nearest").astype(np.float32)
 crust = 390 * np.tanh(sdw / 115)
 deep = -(380 + 2700 * (1 - np.exp(-np.clip(-sdw - 120, 0, None) / 260)))
@@ -423,7 +403,7 @@ H = np.where(nat_isles, np.maximum(H, 4 + nat_relief * (0.55 + 0.6 * ridged(P[6]
 bs = ndimage.gaussian_filter(basin_m.astype(np.float32), 40 / RES)
 lowd = np.exp(-((X - D.BASIN_LOW[0]) ** 2 + (Y - D.BASIN_LOW[1]) ** 2) / (2 * 110 ** 2))
 H = H + (700 * bs - 520 * lowd * bs) * (H > 0)
-# the Great Lakes: each group of joined basins sits at its own level, stepping down toward the sea
+# the lake country: each lake sits at its own level, stepping down toward the sea
 def lake_sd(mask):
     s_ = (ndimage.distance_transform_edt(mask) - ndimage.distance_transform_edt(~mask)).astype(np.float32) * RES
     s_ = ndimage.map_coordinates(s_, [(y1 - Yw) / RES - 0.5, (Xw - x0) / RES - 0.5], order=1, mode="nearest")
@@ -433,12 +413,13 @@ ring = (sdl_all < -15) & (sdl_all > -45) & (H > 0)
 Lv = float(np.percentile(H[ring], 25)) if ring.any() else 150.0     # the main lakes sit at the level of their plain
 lk_level = Lv
 groups = {}
-for poly, off_, nm in D.LAKES:
-    groups.setdefault(off_, []).append(poly)
-carved = np.zeros_like(main)
+for polys, off_, nm, _rp in D.LAKES:
+    groups.setdefault(off_, []).extend(polys)
+carved = np.zeros_like(main); lev_of = {}
 for off_ in sorted(groups, reverse=True):                          # highest first; lower lakes cut in afterwards
     lev = max(Lv + off_, 25.0 if off_ < -50 else Lv * 0.5 + off_)
-    sdl = lake_sd(raster(groups[off_]))
+    gm_ = raster(groups[off_], smooth=False); sdl = lake_sd(gm_)
+    lev_of[off_] = (lev, gm_)
     near = np.clip(-sdl / 40, 0, 1) ** 0.8
     rim = (sdl > -40) & (sdl <= 0) & (H > 0) & ~carved
     H = np.where(rim, lev + 4 + (np.maximum(H, lev + 4) - lev - 4) * near, H)
@@ -448,14 +429,29 @@ for (ix, iy, L, W, b) in D.LAKE_ISLES:
     t = math.radians(b); ux, uy = math.sin(t), math.cos(t)
     u = (X - ix) * ux + (Y - iy) * uy; v = -(X - ix) * uy + (Y - iy) * ux
     f = 1 - np.sqrt((u / (L / 2)) ** 2 + (v / (W / 2)) ** 2) ** 1.4 + 0.35 * fbm(P[15], X, Y, 6, 2, offset=8.8)
-    H = np.where(f > 0, np.maximum(H, Lv + 20 + 120 * np.clip(f, 0, 1)), H)
-# the strait stays open along its thalweg and in the basin cores; the pull-apart basins are deep
+    ci_, ri_ = int((ix - x0) / RES), int((y1 - iy) / RES)
+    lv_ = next((lv for lv, gm_ in lev_of.values() if 0 <= ri_ < NY and 0 <= ci_ < NX and gm_[ri_, ci_]), Lv)
+    H = np.where(f > 0, np.maximum(H, lv_ + 20 + 120 * np.clip(f, 0, 1)), H)
+# the strait sea: open along its spines, deep in the basins and shallow over the sills between them
 wrp = lambda a: ndimage.map_coordinates(a.astype(np.float32), [(y1 - Yw) / RES - 0.5, (Xw - x0) / RES - 0.5], order=1, mode="nearest")
 st_in = wrp(strait_in) - wrp(ndimage.distance_transform_edt(~strait).astype(np.float32) * RES)
 st_sd = st_in + 3.5 * fbm(P[16], Xw, Yw, 14, 3, offset=5.1) + 2.0 * fbm(P[16], Xw, Yw, 4, 2, offset=1.1)
 st_core = (st_sd > 0) | (wrp(thalweg) > 0.5)
-st_core &= ~(wrp(isl) > 0.5)
-H = np.where(st_core, np.minimum(H, -25 - 80 * np.clip(st_sd, 0, 25)), H)
+st_core &= ~ndimage.binary_dilation(st_isl, iterations=1)
+_dd, _di = cKDTree(_st_pts).query(np.stack([X.ravel(), Y.ravel()], 1), k=4, workers=-1)
+_wt = 1 / (_dd + 3) ** 2
+st_dep = ((_st_dep[_di] * _wt).sum(1) / _wt.sum(1)).reshape(X.shape).astype(np.float32)
+st_dep = ndimage.gaussian_filter(st_dep, 10 / RES)
+st_floor = -12 - (st_dep - 12) * np.tanh(np.clip(st_sd, 0, None) / 9) * (0.85 + 0.15 * fbm(P[16], Xw, Yw, 20, 2, offset=6.6))
+H = np.where(st_core, np.minimum(H, st_floor), H)
+# a rift volcano in the Waist: a ring island around a flooded caldera, breached on one side
+_cx, _cy, _R, _rh, _rc, _bb = D.STRAIT_CALDERA
+_r = np.hypot(X - _cx, Y - _cy); _a = np.degrees(np.arctan2(X - _cx, Y - _cy)) % 360
+_br = np.exp(-((((_a - _bb + 180) % 360) - 180) / 22) ** 2)                       # the breach
+_ring = _rh * np.exp(-((_r - _rc * 1.35) / (0.3 * _R)) ** 2) * (1 - 0.97 * _br) * (1 + 0.2 * fbm(P[15], X, Y, 3, 2, offset=2.2))
+_cone = np.where(_r < _rc, -240 * (1 - (_r / _rc) ** 2) - 20, -60 + _ring - 1900 * np.clip((_r - 0.8 * _R) / 16, 0, 1) ** 0.8)
+H = np.where(_r < _R + 12, np.where(_r < _rc * 1.0, np.minimum(H, _cone), np.maximum(H, _cone)), H)
+H = np.where((_r >= _rc) & (_r < _R) & (_ring > 30), np.maximum(H, _ring - 20), H)
 # rift shoulders: the strait's flanks were lifted as it opened, steeply on the east side
 _tree_s = cKDTree(sp)
 _d, _i = _tree_s.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1)
@@ -467,6 +463,53 @@ hs = np.where(east, D.RIFT_SHOULDER[1], D.RIFT_SHOULDER[0])
 ws = np.where(east, 16.0, 26.0)
 shoulder = hs * (d_edge / ws) * np.exp(1 - d_edge / ws) * np.exp(-(np.clip(_d - 25, 0, None) / 90) ** 2) * endfade
 H = np.where(H > 0, H + shoulder * (0.75 + 0.4 * ridged(P[3], Xw, Yw, 30, 4)), H)
+# around the strait sea and the lake country, only the drawn lakes hold water: other hollows (left between the rift
+# shoulders and the ranges) are filled with a gentle slope down to their outlet
+if MODE == "main":
+    wc0, wc1 = int((550 - x0) / RES), int((1250 - x0) / RES); wr0, wr1 = int((y1 - 700) / RES), int((y1 + 250) / RES)
+    Hw = H[wr0:wr1, wc0:wc1]; keep = (sdl_all[wr0:wr1, wc0:wc1] > -25) | (Hw <= 0)
+    ny_, nx_ = Hw.shape; done_ = keep.copy(); done_[0, :] = done_[-1, :] = True; done_[:, 0] = done_[:, -1] = True
+    fil = Hw.copy(); hp = [(float(Hw[r_, c_]), r_, c_) for r_, c_ in zip(*np.nonzero(done_))]
+    heapq.heapify(hp)
+    while hp:
+        h_, r_, c_ = heapq.heappop(hp)
+        for dr_, dc_ in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+            a_, b_ = r_ + dr_, c_ + dc_
+            if 0 <= a_ < ny_ and 0 <= b_ < nx_ and not done_[a_, b_]:
+                done_[a_, b_] = True
+                v_ = max(float(Hw[a_, b_]), h_ + 0.6)
+                fil[a_, b_] = v_; heapq.heappush(hp, (v_, a_, b_))
+    H[wr0:wr1, wc0:wc1] = np.where(keep, Hw, fil)
+    log("hollows filled", int(((fil - Hw) > 12).sum() * RES * RES), "km2")
+# deltas: lobed fans of silt pushed out where the big rivers reach the strait sea
+def coast_snap(px_, py_, rad=30.0):
+    """Nearest shore cell to a design point, and the bearing (deg) from it out to sea."""
+    c0_, c1_ = int((px_ - rad - x0) / RES), int((px_ + rad - x0) / RES); r0_, r1_ = int((y1 - py_ - rad) / RES), int((y1 - py_ + rad) / RES)
+    Hs_ = H[r0_:r1_, c0_:c1_]; ld_ = Hs_ > 0
+    co_ = ld_ & ndimage.binary_dilation(~ld_)
+    Xs_, Ys_ = X[r0_:r1_, c0_:c1_], Y[r0_:r1_, c0_:c1_]
+    d_ = np.where(co_, np.hypot(Xs_ - px_, Ys_ - py_), 1e9); i_ = np.unravel_index(np.argmin(d_), d_.shape)
+    ax_, ay_ = float(Xs_[i_]), float(Ys_[i_])
+    w_ = (~ld_) & (np.hypot(Xs_ - ax_, Ys_ - ay_) < 18)
+    vx_, vy_ = float((Xs_[w_] - ax_).mean()), float((Ys_[w_] - ay_).mean())
+    return ax_, ay_, math.degrees(math.atan2(vx_, vy_)) % 360
+delta_at = []
+for (dx_, dy_, db_, dR_) in D.STRAIT_DELTAS:
+    dx_, dy_, db_ = coast_snap(dx_, dy_); delta_at.append((dx_, dy_, db_, dR_))
+    _r = np.hypot(X - dx_, Y - dy_); _a = np.radians(((np.degrees(np.arctan2(X - dx_, Y - dy_)) - db_ + 180) % 360) - 180)
+    _lob = dR_ * (0.72 + 0.28 * np.cos(3.2 * _a + 0.6)) * np.clip(np.cos(_a * 0.8), 0, None) ** 0.4 * (1 + 0.12 * fbm(P[14], X, Y, 3, 2, offset=4.4))
+    fan = (_r < _lob) & (np.abs(_a) < 1.7)
+    H = np.where(fan, np.maximum(H, 1.5 + 6 * (1 - _r / np.maximum(_lob, 0.1))), H)
+    H = np.where((~fan) & (_r < _lob + 8) & (np.abs(_a) < 1.9) & (H < 0), np.maximum(H, -3 - 9 * (_r - _lob)), H)
+# a barrier lagoon: a long sand spit closes off a shallow bay, with one inlet
+_lx, _ly, _lb, _lL, _lD = D.STRAIT_LAGOON
+_lx, _ly, _sb = coast_snap(_lx, _ly); _lb = (_sb + 90) % 360
+_t = math.radians(_lb); _ux, _uy = math.sin(_t), math.cos(_t)
+_u = (X - _lx) * _ux + (Y - _ly) * _uy; _v = -(X - _lx) * _uy + (Y - _ly) * _ux
+_e = (_u / (_lL / 2)) ** 2 + ((_v + _lD * 0.35) / (_lD / 2)) ** 2 + 0.25 * fbm(P[14], X, Y, 4, 2, offset=7.7)
+_spit = (_e >= 1.0) & (_e < 1.6) & (_v > -_lD * 0.2) & (np.abs(_u - 0.3 * _lL) > 2.2)
+H = np.where(_e < 1.0, np.where(H > -1, -2.5 - 3 * (1 - _e), H), H)
+H = np.where(_spit, np.maximum(H, 2.0 + 2 * fbm(P[14], X, Y, 2, 2, offset=1.3)), H)
 # keep the Spine's summit near 5,100 m
 spz = np.maximum.reduce([ridge_env(c) for c in D.SPINES]) > 1200
 top = float(H[spz].max())
@@ -476,7 +519,7 @@ if top > 5300:
 
 log("combined")
 
-np.savez_compressed(f"stageA_{MODE}.npz", lk_level=lk_level, H=H, sdw=sdw, rid=rid, Xw=Xw, Yw=Yw, d_is=d_is, main=main)
+np.savez_compressed(f"stageA_{MODE}.npz", delta_at=np.array(delta_at), lagoon_at=np.array([_lx, _ly, _lb]), lk_level=lk_level, H=H, sdw=sdw, rid=rid, Xw=Xw, Yw=Yw, d_is=d_is, main=main)
 if __name__ == "__main__":
     land = H > 0
     sea = np.clip(-H / 3000, 0, 1)

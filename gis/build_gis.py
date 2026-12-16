@@ -234,8 +234,9 @@ def main():
     recs = []
     for i, r in lakes.iterrows():
         g = r.geometry
-        gl = "Great Lake" in (r["name"] or "")
-        p = base(notes="One of the Great Lakes (sketch feature 4)." if gl else None)
+        gl = "Lake country" in (r["name"] or "")
+        p = base(notes=f"Lake country (sketch feature 4): the {r['note']}." if gl and r.get("note") else
+                 "Lake country (sketch feature 4)." if gl else None)
         se = E_main.median_in(g)
         p.update(kid=kid("LAK", i + 1), feature_type=r.kind, surface_elev_m=round(se) if se is not None else None,
                  area_km2=r.a, **label(g))
@@ -446,7 +447,7 @@ def main():
     for _, r in feats.iterrows():
         if r.kind == "summit" or r.kind.endswith(" volcano"):
             x, y = to_k(r.geometry.x, r.geometry.y)
-            st = "active" if r.kind == "summit" else r.kind.split()[0]
+            st = "active" if r.kind in ("summit", "strait volcano") else r.kind.split()[0]
             volc.append((x, y, st, r["name"], r.kind == "summit"))
     for d in pk:
         d.update(vs="not volcanic", vnote=None)
@@ -490,8 +491,7 @@ def main():
     inland = Polygon(D.INLAND_SEA).buffer(25).difference(km_land)
     inland = max(inland.geoms, key=lambda g: g.area) if inland.geom_type == "MultiPolygon" else inland
     inland_ll = km_to_ll(inland).buffer(0)
-    sp = catmull([tuple(q[:2]) for q in D.STRAIT], 3)
-    strait = LineString(sp[:, :2]).buffer(45).difference(km_land).difference(inland)
+    strait = unary_union([Polygon(q).buffer(0) for q in D.STRAIT_POLYS]).buffer(12).difference(km_land).difference(inland)
     if strait.geom_type == "MultiPolygon":
         strait = unary_union([g for g in strait.geoms if g.area > 30])
     strait_ll = km_to_ll(strait).buffer(0)
@@ -499,7 +499,7 @@ def main():
     p = base("Inland Sea", "agreed", note="Sketch feature 3.", source="design6")
     p.update(kid="SEA-0001", feature_type="sea", sketch_number=3, area_km2=area_km2(inland_ll), **label(inland_ll))
     recs.append((inland_ll, p))
-    p = base(source=SOURCE, notes="Northern arm of the rift: pull-apart basins joining the Inland Sea to the channel.")
+    p = base(source=SOURCE, notes="The strait sea: the northern arm of the rift, a chain of basins, narrows and gulfs joining the Inland Sea to the ocean.")
     p.update(kid="SEA-0002", feature_type="strait", area_km2=area_km2(strait_ll), **label(strait_ll))
     recs.append((strait_ll, p))
     R["marine_regions"] = recs
@@ -511,7 +511,7 @@ def main():
         n = int(r.number)
         if n not in sketch_type:
             continue  # 2, 3, 4 and 6 are drawn as areas
-        nm_, st_ = (("Great Lakes", "working") if n == 4 else (r["name"], "agreed"))
+        nm_, st_ = (("Lake country", "working") if n == 4 else (r["name"], "agreed"))
         p = base(nm_, st_, note=f"Sketch feature {n}." + (" The lake system as a whole; each lake has its own entry in lakes." if n == 4 else ""), source="sketch")
         p.update(feature_type=sketch_type[n], sketch_number=n)
         recs.append((r.geometry, p))
@@ -519,6 +519,12 @@ def main():
     for _, r in sr[sr.kind == "gate"].iterrows():
         p = base(r["name"], "working", source=SOURCE, notes="Narrowest point of the sea road.")
         p.update(feature_type="sea gate", measure=r.width_km, measure_unit="km wide")
+        recs.append((r.geometry, p))
+    st_type = {"strait": "strait", "basin": "sea basin", "gulf": "gulf", "island": "island", "archipelago": "archipelago",
+               "volcano": "volcano", "peninsula": "peninsula", "lagoon": "lagoon", "delta": "delta"}
+    for _, r in feats[feats.kind.str.startswith("strait ")].iterrows():
+        p = base(source="design6", notes=r["name"].replace(" (working name)", "") + " (descriptive label, not a name). " + r.note)
+        p.update(feature_type=st_type[r.kind.split(" ", 1)[1]])
         recs.append((r.geometry, p))
     pb = gpd.read_file(VEC / "plate_boundaries.geojson")
     for _, r in pb[pb.geometry.geom_type == "Point"].iterrows():
