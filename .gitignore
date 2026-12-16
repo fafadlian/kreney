@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editor tooling unrelated to Kreney (VS Code Java-to-Azure extension hooks)
+.github/modernize/
+
+# Generator scratch output (copied into atlas/ when final)
+generator/*.webp
+generator/*.png
+generator/*.npy
+generator/*.npz
+generator/*.tif
+
+# Exported kit copies (rebuild with generator/export_kit.py)
+export/
+Kreney_project_kit.zip

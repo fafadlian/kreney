@@ -1,0 +1,222 @@
+"""Build the Kreney project kit: GeoTIFF rasters and GeoJSON layers in real coordinates, plus the generator source.
+
+Run after gen6 / render6 (main and over) and export6. Writes ../kit/Kreney_project_kit/...
+"""
+import json, math, os, shutil
+import numpy as np
+import rasterio
+from rasterio.transform import from_origin
+from rasterio.crs import CRS
+from pyproj import Transformer
+from scipy import ndimage
+from shapely.geometry import Polygon, LineString, Point, mapping, MultiPolygon
+from shapely.ops import unary_union
+from skimage import measure
+import design6 as D
+
+OUT = os.path.abspath("../export")
+if os.path.exists(OUT):
+    shutil.rmtree(OUT)
+for sub in ("data/rasters", "data/vectors", "generator", "atlas"):
+    os.makedirs(os.path.join(OUT, sub))
+
+PROJ4 = f"+proj=aeqd +lat_0={D.CENTER[1]} +lon_0={D.CENTER[0]} +x_0=0 +y_0=0 +R=6371000 +units=m +no_defs"
+CRS_K = CRS.from_proj4(PROJ4)
+to_ll = Transformer.from_crs(CRS_K.to_wkt(), "EPSG:4326", always_xy=True)
+open(os.path.join(OUT, "data", "kreney_projection.prj"), "w").write(CRS_K.to_wkt())
+
+
+def ll(x_km, y_km):
+    lon, lat = to_ll.transform(np.asarray(x_km) * 1000.0, np.asarray(y_km) * 1000.0)
+    return lon, lat
+
+
+def geom_ll(g):
+    """Shapely geometry in km -> same geometry in lon/lat."""
+    from shapely.ops import transform
+    return transform(lambda x, y, z=None: ll(x, y), g)
+
+
+def write_geojson(name, feats, desc):
+    fc = {"type": "FeatureCollection", "name": name, "description": desc,
+          "features": [{"type": "Feature", "properties": p, "geometry": mapping(geom_ll(g))} for g, p in feats]}
+    s = json.dumps(fc, separators=(",", ":"))
+    # trim coordinate precision to ~10 m
+    import re
+    s = re.sub(r"(-?\d+\.\d{4})\d+", r"\1", s)
+    open(os.path.join(OUT, "data", "vectors", name + ".geojson"), "w").write(s)
+    return len(fc["features"])
+
+
+def write_tif(name, arr, ext, res_km, dtype, nodata=None, desc=""):
+    x0, x1, y0, y1 = ext
+    tr = from_origin(x0 * 1000.0, y1 * 1000.0, res_km * 1000.0, res_km * 1000.0)
+    with rasterio.open(os.path.join(OUT, "data", "rasters", name + ".tif"), "w", driver="GTiff", height=arr.shape[0], width=arr.shape[1],
+                       count=1, dtype=dtype, crs=CRS_K, transform=tr, nodata=nodata, compress="deflate", predictor=2 if "int" in dtype else 3,
+                       tiled=True, blockxsize=256, blockysize=256) as dst:
+        dst.write(arr.astype(dtype), 1)
+        dst.update_tags(1, DESCRIPTION=desc)
+
+
+M = np.load("terrain_main.npz"); Ov = np.load("terrain_over.npz"); K = np.load("kit_arrays.npz")
+O = json.load(open("overlay6.json")); HM = json.load(open("hydro_main.json"))
+xm0, xm1, ym0, ym1 = D.EXT_MAIN; RM = 1.5
+xo0, xo1, yo0, yo1 = D.EXT_OVER; RO = 4.5
+H, landM = M["H"], M["land"]
+P3, T03, X3, Y3, lake3, acc = M["P3"], M["T03"], M["X3"], M["Y3"], M["lake"], M["acc"]
+ny, nx = P3.shape
+EXT3 = (xm0, xm0 + nx * 3.0, ym1 - ny * 3.0, ym1)
+
+# ---------------------------------------------------------------- rasters
+write_tif("elevation_main_1500m", np.round(H), D.EXT_MAIN, RM, "int16", desc="Elevation and sea depth, metres; 1.5 km cells")
+Ho = np.where(Ov["ice"], np.maximum(Ov["H"], 1), Ov["H"])
+write_tif("elevation_overview_4500m", np.round(Ho), D.EXT_OVER, RO, "int16", desc="Elevation and sea depth incl. the Antarctic ice surface, metres; 4.5 km cells")
+write_tif("rainfall_mm_per_year_3km", np.where(P3 > 0, np.round(P3), -1), EXT3, 3.0, "int16", nodata=-1, desc="Mean annual rainfall, mm; land only")
+TF = K["TF"]
+write_tif("temperature_mean_C_3km", np.where(P3 > 0, TF, -99), EXT3, 3.0, "float32", nodata=-99, desc="Mean annual air temperature at ground level, deg C; land only")
+dens = K["dens"]
+write_tif("population_density_3km", np.where(P3 > 0, dens, -1), EXT3, 3.0, "float32", nodata=-1, desc="Draft population model, people per km2; land only")
+
+# ---------------------------------------------------------------- vectors
+def polys_from_mask(mask, ext, res, min_area, simp):
+    x0, x1, y0, y1 = ext
+    m = np.pad(mask, 1)
+    rings = []
+    for c in measure.find_contours(m.astype(np.float32), 0.5):
+        xy = [(x0 + (cc - 1 + 0.5) * res, y1 - (rr - 1 + 0.5) * res) for rr, cc in c]
+        if len(xy) >= 4:
+            pg = Polygon(xy).buffer(0)
+            if pg.area >= min_area * 0.2:
+                rings.append(pg)
+    geom = None
+    for pg in sorted(rings, key=lambda g: -g.area):
+        geom = pg if geom is None else geom.symmetric_difference(pg)
+    out = []
+    for pc in (list(geom.geoms) if geom is not None and geom.geom_type == "MultiPolygon" else ([geom] if geom is not None else [])):
+        pc = pc.simplify(simp, preserve_topology=True)
+        if pc.area >= min_area:
+            out.append(pc)
+    return out
+
+part = K["part"]
+def part_at(pt):
+    r, c = int((ym1 - pt.y) / 3.0), int((pt.x - xm0) / 3.0)
+    if 0 <= r < ny and 0 <= c < nx:
+        v = int(part[max(0, r - 1):r + 2, max(0, c - 1):c + 2].max())
+        return {1: "mainland", 2: "southern island", 3: "island"}.get(v, "island")
+    return "island"
+
+land_feats = []
+for pg in polys_from_mask(landM, D.EXT_MAIN, RM, 4.0, 0.6):
+    rp = pg.representative_point()
+    land_feats.append((pg, {"part": part_at(rp), "area_km2": round(pg.area, -1)}))
+# far-south plateau islands from the overview grid (south of the main map)
+kreO = Ov["land"] & ~Ov["ice"]
+Yo = (yo1 - (np.arange(kreO.shape[0]) + 0.5) * RO)[:, None]
+for pg in polys_from_mask(kreO & (Yo < ym0 - 20), D.EXT_OVER, RO, 20.0, 1.5):
+    land_feats.append((pg, {"part": "plateau island", "area_km2": round(pg.area, -1)}))
+n_land = write_geojson("land", land_feats, "Kreney land polygons (coastline). part = mainland / southern island / island / plateau island. Areas in km2 on the map projection.")
+
+lab, nl = ndimage.label(lake3)
+lake_feats = []
+gl_id = lab[int((ym1 - D.k((1468, 720))[1]) / 3), int((D.k((1468, 720))[0] - xm0) / 3)]
+for i in range(1, nl + 1):
+    m = lab == i
+    wet = float(P3[m].mean())
+    for pg in polys_from_mask(m, EXT3, 3.0, 20.0, 1.0):
+        kind = "salt lake" if wet < 300 else "freshwater lake"
+        nm = "Great Lake (working name)" if i == gl_id else ""
+        lake_feats.append((pg, {"kind": kind, "name": nm, "area_km2": round(pg.area, -1)}))
+n_lake = write_geojson("lakes", lake_feats, "Lakes. kind = freshwater lake / salt lake.")
+
+# rivers: every mapped stream with its flow; 'major' marks the ones shown on the atlas
+def on_land(x, y):
+    r_, c_ = int((ym1 - y) / RM), int((x - xm0) / RM)
+    return 0 <= r_ < landM.shape[0] and 0 <= c_ < landM.shape[1] and bool(landM[r_, c_])
+riv_feats = []
+for rv in HM["rivers"]:
+    p, a = rv["p"], rv["a"]
+    cut = next((i for i, q in enumerate(p) if i > 0 and not on_land(*q)), None)
+    if cut is not None:
+        p, a = p[:cut + 1], a[:cut + 1]
+    if len(p) < 3:
+        continue
+    flow = float(a[-1])
+    ls = LineString(p).simplify(0.8)
+    if ls.length < 15:
+        continue
+    cls = "major" if flow >= 12000 else "minor"
+    riv_feats.append((ls, {"class": cls, "flow_index": round(flow), "length_km": round(ls.length)}))
+n_riv = write_geojson("rivers", riv_feats, "Rivers from the drainage model. flow_index ~ yearly rain over the catchment (millions of m3); class 'major' (>= 12,000) is what the atlas shows.")
+
+def smooth(pts, n=2):
+    for _ in range(n):
+        out = [pts[0]]
+        for a_, b_ in zip(pts, pts[1:]):
+            out += [(0.75 * a_[0] + 0.25 * b_[0], 0.75 * a_[1] + 0.25 * b_[1]), (0.25 * a_[0] + 0.75 * b_[0], 0.25 * a_[1] + 0.75 * b_[1])]
+        out.append(pts[-1]); pts = out
+    return pts
+plate_feats = [
+    (LineString(smooth(D.TRENCH_WEST)), {"kind": "trench", "name": "West-coast trench", "note": "African plate dives east under the mainland (Australian plate)"}),
+    (LineString(smooth(D.TRENCH_SW)), {"kind": "trench", "name": "South-west trench", "note": "Antarctic plate dives under the African plate"}),
+    (LineString(smooth(D.BELT_AXIS, 3)), {"kind": "collision zone", "name": "Channel collision zone", "note": "Australian and Antarctic plates push together; earthquakes, no volcanoes"}),
+    (Point(*D.JUNCTION), {"kind": "triple junction", "name": "Triple junction", "note": "African, Australian and Antarctic plates meet"}),
+]
+n_pl = write_geojson("plate_boundaries", plate_feats, "Plate boundaries as designed for Kreney.")
+
+route = O["route"]
+sea_feats = [(LineString(route), {"kind": "sea road", "name": "Main sea road (Cape to Australia)", "length_km": round(LineString(route).length)})]
+for nm, (gx, gy) in O["gates"].items():
+    sea_feats.append((Point(gx, gy), {"kind": "gate", "name": nm, "width_km": O["stats"]["gate_w"][nm]}))
+n_sea = write_geojson("sea_road", sea_feats, "Shipping corridor through the main channel and its two gates.")
+
+L = O["labels"]
+pts = [
+    (D.k((925, 330)), 1, "North Gulf"), (D.k((610, 470)), 2, "Northern Kreneyan Alps"), (D.k((1330, 425)), 3, "Inland Sea"),
+    (D.k((1440, 705)), 4, "Great Lake"), (D.k((1205, 540)), 5, "Cradle lands"), (D.k((838, 712)), 6, "Desert basin"),
+    (D.k((890, 470)), 7, "Breadbasket plains"), (D.k((1530, 170)), 8, "Tropical north-east"),
+]
+feat_feats = [(Point(*p), {"kind": "sketch feature", "number": n, "name": nm}) for p, n, nm in pts]
+feat_feats.append((Point(*L["peak"]), {"kind": "summit", "name": "Highest peak (volcano)", "elevation_m": O["stats"]["peak"]}))
+for v in L["spv"]:
+    if tuple(v) != tuple(L["peak"]):
+        feat_feats.append((Point(*v), {"kind": "active volcano", "name": "Alps volcano"}))
+for v in L["arcs"]:
+    feat_feats.append((Point(*v), {"kind": "active volcano", "name": "Arc volcano"}))
+feat_feats.append((Point(*L["hotspot"]), {"kind": "active volcano", "name": "Hotspot volcano", "elevation_m": O["stats"]["hotspot"]}))
+vi = [i for i, c in enumerate(D.SOUTH_CHAIN) if c[6]][0]
+feat_feats.append((Point(*O["labels"]["chain"][vi]), {"kind": "active volcano", "name": "Plateau-island volcano"}))
+feat_feats.append((Point(*L["mouth"]), {"kind": "river mouth", "name": "Cradle river mouth"}))
+n_ft = write_geojson("features", feat_feats, "Point features: the eight numbered sketch features, summits, active volcanoes, the cradle river mouth.")
+
+# Antarctic territory: wedge between two meridians from the coast to the pole (drawn in lon/lat directly)
+lo0, lo1 = D.TERRITORY
+wedge = {"type": "FeatureCollection", "name": "antarctic_territory",
+         "description": "Kreney Antarctic Territory: between the two meridians, from the coast (about 66.5 S) to the South Pole.",
+         "features": [{"type": "Feature", "properties": {"name": "Kreney Antarctic Territory", "west_lon": lo0, "east_lon": lo1,
+                                                         "area_km2_approx": O["stats"]["territory"]},
+                       "geometry": {"type": "Polygon", "coordinates": [[[lo0, -66.0]] + [[lo, -66.0] for lo in np.arange(lo0 + 1, lo1 + 0.1, 1.0).tolist()] +
+                                                                       [[lo1, -89.9], [lo0, -89.9], [lo0, -66.0]]]}}]}
+json.dump(wedge, open(os.path.join(OUT, "data", "vectors", "antarctic_territory.geojson"), "w"))
+
+# draft population regions
+reg_lab, names = K["reg_lab"], [str(s) for s in K["reg_names"]]
+regs = {r["name"]: r for r in O["regions"]}
+reg_feats = []
+for i, nm in enumerate(names):
+    m = reg_lab == i + 1
+    pgs = polys_from_mask(m, EXT3, 3.0, 50.0, 2.0)
+    if pgs:
+        g = unary_union(pgs)
+        r = regs[nm]
+        reg_feats.append((g, {"name": nm, "population_millions": r["pop"], "density_per_km2": r["dens"], "area_km2": r["area"]}))
+n_rg = write_geojson("population_regions_draft", reg_feats, "Draft analysis regions used for the population table (not provinces).")
+
+print("land", n_land, "lakes", n_lake, "rivers", n_riv, "plates", n_pl, "sea", n_sea, "features", n_ft, "regions", n_rg)
+
+# ---------------------------------------------------------------- generator source and atlas files
+for f in ["noise.py", "design6.py", "gen6.py", "render6.py", "export6.py", "build_page6.py", "page_template6.html", "export_kit.py", "antarctica_rings.json"]:
+    shutil.copy(f, os.path.join(OUT, "generator", f))
+for f in ["index.html", "kreney.json", "kreney_relief.webp", "kreney_overview.webp", "kreney_density.webp", "land-hi.json", "land-lo.json"]:
+    shutil.copy(os.path.join("../atlas", f), os.path.join(OUT, "atlas", f))
+json.dump(O["stats"], open(os.path.join(OUT, "data", "key_figures.json"), "w"), indent=1)

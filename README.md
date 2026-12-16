@@ -1,0 +1,77 @@
+# Kreney project kit
+
+Everything needed to keep building Kreney: the map as real geographic data, the scripts that generate it, and the current atlas page. The agreed facts live in the separate **Kreney world bible** document; this kit is the geography behind it.
+
+Version: 16 December 2026 (terrain v6.1, after the realism pass).
+
+## What is inside
+
+```
+data/
+  vectors/                    GeoJSON, longitude/latitude (WGS84)
+    land.geojson              coastline polygons; part = mainland / southern island / island / plateau island
+    lakes.geojson             freshwater and salt lakes (the Great Lake is named)
+    rivers.geojson            drainage model; class = major (shown on the atlas) or minor; flow_index
+    plate_boundaries.geojson  trenches, collision zone, triple junction
+    sea_road.geojson          the Cape-to-Australia corridor and the West and East gates (with widths)
+    features.geojson          the eight numbered sketch features, summits, active volcanoes, the cradle river mouth
+    antarctic_territory.geojson  the claim wedge, 80E to 92E
+    population_regions_draft.geojson  the eight analysis regions behind the population table (not provinces)
+  rasters/                    GeoTIFF in the Kreney projection (below)
+    elevation_main_1500m.tif      elevation and sea depth, metres, 1.5 km cells
+    elevation_overview_4500m.tif  same, down to Antarctica, 4.5 km cells
+    rainfall_mm_per_year_3km.tif  mean annual rain, land only
+    temperature_mean_C_3km.tif    mean annual temperature at ground level, land only
+    population_density_3km.tif    draft population model, people per km2 (sums to 300 million)
+  kreney_projection.prj       the projection as WKT
+  key_figures.json            areas, heights, widths and distances used in the atlas
+generator/                    Python scripts that build the terrain, climate, rivers, population and atlas
+atlas/                        the atlas web page and its images, as on the Kreney atlas artifact
+```
+
+## Coordinates
+
+Kreney sits at real coordinates, centred on **67.0E, 35.8S**. Vectors are plain longitude/latitude, so they line up with any real-world basemap. Rasters use the Kreney projection: azimuthal equidistant centred on 67.0E, 35.8S, on a sphere of radius 6,371 km, in metres:
+
+```
++proj=aeqd +lat_0=-35.8 +lon_0=67 +x_0=0 +y_0=0 +R=6371000 +units=m +no_defs
+```
+
+For working maps, set the QGIS project to this projection (take it from the elevation layer) so Kreney is not stretched.
+
+## Opening it in QGIS (free)
+
+1. Drag the `.tif` and `.geojson` files into a new QGIS project.
+2. Right-click `elevation_main_1500m` > Set CRS > Set Project CRS from Layer.
+3. Style the elevation as Hillshade (blend mode Multiply) over a second copy styled as a colour ramp; put land, lakes and rivers on top.
+
+## Adding cities, roads and rail
+
+Create one GeoPackage, for example `kreney_human.gpkg`, with these layers (Layer > Create Layer > New GeoPackage Layer):
+
+| Layer | Geometry | Suggested fields |
+| --- | --- | --- |
+| cities | point | name, population, rank (capital / regional / town), founded, role (port, gate, river, pass, mining) |
+| roads | line | name, class (motorway / trunk / regional / historic route), opened |
+| rail | line | name, class (high-speed / main line / freight / regional), gauge, opened |
+| ferries | line | name, from, to, kind |
+| provinces | polygon | name, capital, population |
+
+Draw with snapping on to the coastline and rivers. Attach the GeoPackage in a chat in the Kreney project and Claude can check it against the terrain, fill gaps (for example by routing a road along the easiest grades), and redraw the atlas with it.
+
+## Regenerating the terrain
+
+Requirements: Python 3.10+, numpy, scipy, pillow, shapely, scikit-image, rasterio, pyproj. Runs in about 3 minutes on two cores. From `generator/`:
+
+```
+MODE=main python3 gen6.py && MODE=main python3 render6.py     # detailed map, 1.5 km
+MODE=over python3 gen6.py && MODE=over python3 render6.py     # overview to Antarctica, 4.5 km
+python3 export6.py                                            # rivers, sea road, population, stats
+cp relief_main.webp ../atlas/kreney_relief.webp; cp relief_over.webp ../atlas/kreney_overview.webp
+python3 build_page6.py                                        # atlas/index.html
+python3 export_kit.py                                         # a fresh copy of this kit in ../export
+```
+
+- `design6.py` holds the design: outlines traced from the sketch, mountain chains, volcanoes, the strait, the lake, the desert basin, the island chain, fjord zones and the plate lines. Change the geography there.
+- `gen6.py` builds the height field, `render6.py` the climate, rivers and shaded relief, `export6.py` the population model and figures.
+- All randomness uses fixed seeds, so the same design gives the same map.

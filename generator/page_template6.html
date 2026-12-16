@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kreney</title>
+<meta name="claude:search" content="A shaded-relief atlas page for Kreney, a fictional continent-sized nation of 300 million people in the southern Indian Ocean where the African, Australian and Antarctic plates meet. It shows a mainland with a North Gulf, the Northern Kreneyan Alps, an inland sea joined to the ocean by a winding strait, a great lake, a closed desert basin, breadbasket plains, cradle lands and a tropical north-east; fjorded islands; a southern island with a hotspot volcano; plateau islands reaching toward an Antarctic territory; a population density map and a globe locator. Looks like a modern physical atlas plate on a night-sea page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;1,400;1,600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Atlas plate on a night sea: deep navy page, natural relief map, gold accents, coral gates. Same palette in both themes. */
+:root{color-scheme:dark;--bg:#0a2132;--bg2:#0f2c40;--ink:#eaf2f6;--mute:#a7bcc8;--gold:#ffc94d;--teal:#7fe0d4;--coral:#ff6b6b;--line:#ffffff22}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.08;margin:0}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button:focus-visible,canvas:focus-visible,.mapscroll:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:22px 0 14px}
+.top h1{font-size:clamp(40px,6vw,52px)}
+.top p{color:var(--mute);margin-top:6px;max-width:72ch;font-size:17px}
+.map{margin:0 auto;max-width:1240px;padding:0 20px}
+.mapscroll{overflow-x:auto;border-radius:16px;background:#12385a}
+.mapscroll svg{display:block;width:100%;min-width:1000px;height:auto}
+.badge circle{fill:#1a1206;stroke:#ffc94d;stroke-width:2.4}
+.badge text{fill:#ffc94d;font-weight:700;font-family:"Source Sans 3",sans-serif;stroke:none}
+.rngs{fill:#3a2e22;font-style:italic;font-family:Spectral,serif;letter-spacing:.12em;stroke:#f4ede0;stroke-width:4;stroke-opacity:.75}
+.terr{fill:none;stroke:#ffc94d;stroke-dasharray:10 8}
+.terrl{fill:#7a5600;font-style:italic;font-weight:600;font-family:Spectral,serif;stroke:#f4f8fb;stroke-width:6}
+.ant{fill:#5b7c95;font-style:italic;font-family:Spectral,serif;letter-spacing:.2em;stroke:none}
+.map figcaption{color:var(--mute);font-size:14px;margin-top:8px}
+.grat path{fill:none;stroke:#fff;stroke-opacity:.15;stroke-width:1.2}
+.riv path{fill:none;stroke:#2b78ad;stroke-linecap:round;stroke-linejoin:round}
+.route{fill:none;stroke:var(--teal);stroke-width:3.4;stroke-dasharray:14 10}
+.trench{fill:none;stroke:#b8322a;stroke-width:3}
+.teeth{fill:#b8322a}
+.collide{fill:none;stroke:#f0a050;stroke-width:2.6;stroke-dasharray:4 7;stroke-linecap:round}
+.junc{fill:none;stroke:#f0a050;stroke-width:3}
+.peak{fill:#2a2318;stroke:#fff;stroke-width:1.8}
+.volc{fill:#a2321e;stroke:#fff;stroke-width:1.6}
+.smoke{fill:none;stroke:#3a3633;stroke-width:2.6;stroke-linecap:round}
+.city{fill:#7a2a1a;stroke:#fff;stroke-width:2.2}
+.gate{fill:var(--coral);stroke:#fff;stroke-width:2.6}
+svg text{paint-order:stroke;stroke-linejoin:round}
+.gl{fill:#d6e8f2;opacity:.8;font-family:"Source Sans 3",sans-serif;stroke:#12385a;stroke-width:3}
+.rng{fill:#3a2e22;font-style:italic;font-weight:600;font-family:Spectral,serif;letter-spacing:.3em;stroke:#f4ede0;stroke-width:5;stroke-opacity:.75}
+.pt{fill:#22190f;font-weight:600;font-family:"Source Sans 3",sans-serif;stroke:#fbf6ea;stroke-width:5}
+.vsub,.vlab{fill:#5a1c10;font-style:italic;font-family:Spectral,serif;stroke:#fbf6ea;stroke-width:4}
+.sea{fill:#e6f3fa;font-style:italic;font-weight:600;font-family:Spectral,serif;stroke:#2d6d8f;stroke-width:3.5;stroke-opacity:.6}
+.seas{fill:#d5ecf6;font-style:italic;font-family:Spectral,serif;stroke:#2d6d8f;stroke-width:3.5;stroke-opacity:.6}
+.reg{fill:#3b2a14;font-weight:600;font-family:Spectral,serif;stroke:#fbf3df;stroke-width:5;stroke-opacity:.8}
+.regs{fill:#4a3a25;font-style:italic;font-family:Spectral,serif;stroke:#fbf3df;stroke-width:4;stroke-opacity:.8}
+.gt{fill:#ffe1e1;font-weight:600;font-family:"Source Sans 3",sans-serif;stroke:#0e3550;stroke-width:5}
+.chain{fill:#eaf6ff;font-style:italic;font-weight:600;font-family:Spectral,serif;stroke:#174866;stroke-width:4}
+.part{fill:#1a1206;font-weight:600;font-family:Spectral,serif;letter-spacing:.06em;opacity:.5;stroke:none}
+.plate{fill:#f4c9a8;font-style:italic;font-family:Spectral,serif;letter-spacing:.15em;opacity:.8;stroke:none}
+.tr{fill:#ffb3a8;font-style:italic;font-family:Spectral,serif;stroke:#12385a;stroke-width:3}
+.co,.tj{fill:#ffd2a0;font-style:italic;font-family:Spectral,serif;stroke:#12385a;stroke-width:3}
+.ocean{fill:#cfe6f2;font-style:italic;font-family:Spectral,serif;letter-spacing:.12em;opacity:.6;stroke:none}
+.rt{fill:var(--teal);font-weight:600;font-family:"Source Sans 3",sans-serif;stroke:#0e3550;stroke-width:4}
+.edge{fill:#e6f3fa;font-weight:600;font-family:"Source Sans 3",sans-serif;stroke:#0e3550;stroke-width:4;opacity:.9}
+.scale rect{fill:#0e2232}.scale rect.w{fill:#f3f6f8}.scale text{fill:#f3f6f8;stroke:#0e3550;stroke-width:3}
+</style>
+<header class="top"><div class="wrap">
+  <h1>Kreney</h1>
+  <p>A continent-sized nation of 300 million people in the southern Indian Ocean, built where the African, Australian and Antarctic plates meet. It has {{LAND}} km² of land, from just inside the tropics at {{LAT0}}°S down to a chain of islands near Antarctica, and sits on the sea road from the Cape to Australia. The gold numbers on the map match your sketch.</p>
+</div></header>
+<figure class="map">
+  <div class="mapscroll" tabindex="0" aria-label="Relief map of Kreney; scrolls sideways on small screens">
+    <svg viewBox="{{MAIN_VB}}" role="img" aria-label="Shaded relief map of Kreney with the eight sketch features numbered: 1 North Gulf, 2 Northern Kreneyan Alps, 3 Inland Sea, 4 Great Lake, 5 cradle lands, 6 desert basin, 7 breadbasket plains, 8 tropical north-east; plus plate boundaries, volcanoes, major rivers, fjord islands, the southern island and the shipping channel">
+      {{MAIN_IMG}}
+      {{MAIN_SVG}}
+    </svg>
+  </div>
+  <figcaption>Draft terrain built from your numbered sketch, at continent scale. Mountains and volcanoes come first, and the coast is where that relief meets the sea; rain comes from three winds, and rivers follow the land. Only major rivers are shown. Red lines with teeth are trenches (teeth point to the plate on top); the orange dotted line is the collision zone. All names are working labels. On a phone, swipe the map sideways.</figcaption>
+</figure>
+
+<style>
+.facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:28px}
+.facts div{border-top:2px solid var(--gold);padding-top:8px;color:var(--mute);font-size:14px}
+.facts b{display:block;color:var(--ink);font:600 clamp(24px,2.6vw,32px)/1.15 Spectral,serif}
+@media(max-width:900px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="wrap facts" aria-label="Key figures">
+  <div><b>300 million</b>people, about {{DENS}} per km² on average</div>
+  <div><b>{{LAND}} km²</b>mainland {{MAIN}} · southern island {{SECOND}} · islands {{CHAIN}}</div>
+  <div><b>{{WE}} km</b>west to east; {{NS}} km from the tropical tip to the southern island's cape</div>
+  <div><b>{{PEAK}} m</b>highest peak, a volcano in the Northern Kreneyan Alps</div>
+  <div><b>{{SAFE}} km</b>from the sea road to the nearest active volcano</div>
+</section>
+
+<style>
+.sec{padding:46px 0 6px}
+.sec h2{font-size:clamp(28px,3.4vw,40px);max-width:26ch}
+.sec .lede{color:var(--mute);margin-top:10px;max-width:68ch}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{padding:16px 18px;border-radius:14px;background:var(--bg2);border-top:3px solid var(--c,var(--gold))}
+.card h3{font-size:21px}
+.card .n{color:var(--c,var(--gold));font-weight:600;font-size:14px;margin:4px 0 6px}
+.card p{color:#d3e0e7;font-size:15px}
+@media(max-width:900px){.grid,.grid.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.over{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:28px;align-items:center;margin-top:10px}
+.over svg{width:100%;height:auto;display:block;border-radius:16px;background:#12385a}
+.over .txt h2{font-size:clamp(28px,3.4vw,40px)}
+.over .txt p{color:var(--mute);margin-top:12px}
+.over .txt p b{color:var(--ink)}
+@media(max-width:900px){.over{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec" id="antarctica"><div class="wrap over">
+  <svg viewBox="{{OVER_VB}}" role="img" aria-label="Overview map: Kreney, the line of plateau islands running south, the strait and Kreney's Antarctic territory">
+    {{OVER_IMG}}
+    {{OVER_SVG}}
+  </svg>
+  <div class="txt">
+    <h2>Stepping stones to the ice</h2>
+    <p>South of the southern island's cape, a line of nine islands runs down a raised block of sea floor, like the real <b>Kerguelen Plateau</b> {{KERG}} km to the west. They start cool and grassy at 49°S, one holds an active volcano, and the last ones carry ice caps.</p>
+    <p>The last island sits about <b>{{GAP}} km</b> from Antarctica across an open strait: close enough for supply ships, far enough that the ice stays separate.</p>
+    <p>Across the strait, the <b>Kreney Antarctic Territory</b> is a wedge between two meridians, from the coast to the pole. That is about {{TERR}} km² of ice sheet, held for science stations, not settlement.</p>
+  </div>
+</div></section>
+
+<section class="sec" id="plates"><div class="wrap">
+  <h2>Three plates, and a sea road that stays clear of the volcanoes</h2>
+  <p class="lede">The volcanoes sit on the outer edges, where oceanic plates dive under Kreney; offshore, the trenches drop to about {{DEEP}} m, the dark lines on the map. Where the Australian and Antarctic plates push into each other, the crust folds into ridges without volcanoes. The shipping channel crosses that zone over a shallow continental shelf, like the seas around Java.</p>
+  <div class="grid two">
+    <article class="card" style="--c:#e0634f"><h3>West coast trench → the Northern Kreneyan Alps ②</h3><p class="n">African plate dives under the mainland · volcanoes up to {{ARC}} m</p><p>A deep trench offshore and a line of volcanoes along the crest, like the Andes. The eastern arm, running inland above the desert, is crust squeezed up far from the trench, the way the Tian Shan rose in Central Asia.</p></article>
+    <article class="card" style="--c:#e0634f"><h3>South-west trench → the volcanic arc</h3><p class="n">Antarctic plate dives under the African plate</p><p>The far south-western islands are a curve of volcanic cones, like the Aleutians. The fjord islands between them and the mainland are the drowned southern end of the Alps, and their old cones are extinct. The nearest active volcano is about {{SAFE}} km from the sea road.</p></article>
+    <article class="card" style="--c:#f0a050"><h3>Collision zone → the channel islands and southern ranges</h3><p class="n">Australian and Antarctic plates push together · no volcanoes</p><p>The squeeze raises the two ranges of the southern island and the islands that line the main channel. Earthquakes happen here, so ports are built for them, but there are no eruptions.</p></article>
+    <article class="card" style="--c:#ff9a7a"><h3>Hotspot → the southern volcano</h3><p class="n">active cone {{HOT}} m · far side of the southern island</p><p>A plume of hot mantle, like the real Kerguelen hotspot, feeds a lone volcano on the southern island's far side. Its ash usually blows east with the westerlies, away from the channel.</p></article>
+  </div>
+</div></section>
+
+<style>
+.pop{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:26px;align-items:start;margin-top:22px}
+.pop figure{margin:0}
+.pop img{width:100%;height:auto;display:block;border-radius:14px}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:13px;color:var(--mute)}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{width:16px;height:12px;border-radius:3px;display:inline-block}
+.rows{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.row .nm{font-weight:600}
+.row i{display:block;height:12px;border-radius:6px;background:var(--gold);width:var(--w)}
+.row .v{color:var(--mute);font-size:14px}
+.row .v b{color:var(--ink)}
+.note{color:var(--mute);font-size:15px;margin-top:16px}
+@media(max-width:900px){.pop{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec" id="people"><div class="wrap">
+  <h2>300 million people, spread across the whole country</h2>
+  <p class="lede">A rough model places people by rain, warmth, flat land, rivers and coast. Every region holds millions. The busiest 50 km stretch reaches about {{PEAKD}} people per km², while Java averages more than 1,000. The far-south islands and the Antarctic territory hold only research and fishing stations.</p>
+  <div class="pop">
+    <figure>
+      <img src="kreney_density.webp" width="2034" height="1549" alt="Population density map of Kreney: fairly even across the mainland plains, coasts and the southern island; thin in the Alps, the desert basin and the high ranges">
+      <div class="key" aria-label="People per km²">
+        <span><i style="background:#f6ecd6"></i>under 25</span><span><i style="background:#f4d6a6"></i>25–60</span><span><i style="background:#eeb170"></i>60–120</span>
+        <span><i style="background:#de7e4c"></i>120–200</span><span><i style="background:#be4a3c"></i>200–320</span><span><i style="background:#801e34"></i>over 320 per km²</span>
+      </div>
+    </figure>
+    <div>
+      <div class="rows">{{ROWS}}</div>
+      <p class="note">About {{LOWD}}% of the land is nearly empty: high mountains, the desert core and the coldest islands. About {{HIGHD}}% has more than 120 people per km², about as busy as Germany. The rest is farmland, towns and cities, much like France.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec" id="land"><div class="wrap">
+  <h2>Three winds shape the land</h2>
+  <p class="lede">Westerlies soak the south and west all year. South-east trades off a warm ocean water the east coast. In summer a monsoon pushes in from the north, up the North Gulf ① and onto the plains. Dry land is only where all three have run out of rain.</p>
+  <div class="grid">
+    <article class="card" style="--c:#e8e2d4"><h3>② Northern Kreneyan Alps</h3><p class="n">{{PEAK}} m · glaciers · fjords at the southern end</p><p>A wall of peaks along the west coast, with ice fields on the summits and glacial lakes behind them. North of 32°S a cold current keeps the coast dry and sunny with winter rain, like central Chile; further south it gets wetter. Fjords need ice-age glaciers that reached the sea, so they begin at the range's southern tip and fill the fjord islands, the range's drowned end at 39–46°S.</p></article>
+    <article class="card" style="--c:#e3c48c"><h3>⑥ Desert basin</h3><p class="n">{{BASIN}} km² basin · about {{DESERT}} km² under 200 mm</p><p>Like the Taklamakan, not the Sahara: a closed basin walled by the Alps on the west, their eastern arm on the north and a lower range on the south. Snowmelt rivers run in from the mountains, fade into the sand and end in a salt lake.</p></article>
+    <article class="card" style="--c:#d8cf72"><h3>⑦ Breadbasket plains</h3><p class="n">about {{FARM}} km² of prime grain land</p><p>Deep soils south of the North Gulf, sheltered from the westerlies by the Alps and watered by the summer monsoon off the warm gulf, the way the Pampas get their rain from the north.</p></article>
+    <article class="card" style="--c:#9ccc76"><h3>⑤ Cradle lands</h3><p class="n">rivers through dry plains into the Inland Sea</p><p>Between the gulf and the Inland Sea the plains turn dry, but rivers from the uplands cross them to the sea's shore. Flood plains with water you can rely on are what gave the Nile and Mesopotamia their first cities.</p></article>
+    <article class="card" style="--c:#7fc6e6"><h3>③ Inland Sea and ④ Great Lake</h3><p class="n">{{SEA}} km² sea · {{LAKE}} km² lake</p><p>A shallow sea with islands, joined to the southern ocean by one long winding strait. Beside the strait lies the Great Lake, about the size of Lake Victoria; it is fresh because a river drains it into the strait.</p></article>
+    <article class="card" style="--c:#6fb38a"><h3>⑧ Tropical north-east</h3><p class="n">23–27°S · warm current · wet trades</p><p>The peninsula reaches into the tropics. Trade winds off a warm current hit its coastal range, so the windward side is rainforest, like Madagascar's east coast or Queensland. The southern island at 40–47°S is cool and green, like New Zealand.</p></article>
+  </div>
+</div></section>
+
+<style>
+.where{padding:46px 0}
+.where .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:center}
+.globe{position:relative;height:min(64vh,620px);min-height:380px;border-radius:18px;background:radial-gradient(circle at 50% 45%,#12405c 0,#0a2132 70%);overflow:hidden}
+#globe{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.zoom{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:#0a2132d9;color:var(--ink);font:20px/1 inherit;cursor:pointer}
+.zoom button:last-child{font-size:13px}
+.cap{position:absolute;left:14px;bottom:12px;right:70px;font-size:13px;color:var(--mute);pointer-events:none}
+.cap b{color:var(--teal)}
+.where h2{font-size:clamp(28px,3.4vw,40px)}
+.where p{color:var(--mute);margin-top:12px}
+.where p b{color:var(--ink)}
+.dist{display:grid;gap:8px;margin-top:18px}
+.dist div{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.2em;align-items:center;gap:10px;font-size:15px}
+.dist i{height:10px;border-radius:5px;background:var(--teal);width:var(--w)}
+.dist span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.where .wrap{grid-template-columns:minmax(0,1fr)}.globe{height:58vh}}
+</style>
+<section class="where" id="where"><div class="wrap">
+  <div class="globe" id="globeWrap">
+    <canvas id="globe" tabindex="0" aria-label="Globe showing Kreney in the southern Indian Ocean. Drag or use arrow keys to turn."></canvas>
+    <div class="loading" id="loading">Loading the globe…</div>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Zoom to Kreney">Fit</button></div>
+    <p class="cap">Drag to turn · <b>dashed</b> = Cape Town to Perth and Melbourne, through the gates</p>
+  </div>
+  <div>
+    <h2>Halfway between Africa and Australia</h2>
+    <p>Kreney sits on the sea road from the Cape of Good Hope to Australia. Ships can take the long, stormy way round the southern island, or enter at the <b>West gate</b> ({{WG}} km wide), follow the sheltered main channel between the mainland and the southern island, and leave by the <b>East gate</b> ({{EG}} km). That shortcut makes Kreney a natural place to refuel, trade and collect tolls.</p>
+    <div class="dist">
+      <div><span>Kerguelen</span><i style="--w:33%"></i><span>{{KERG}} km</span></div>
+      <div><span>Madagascar</span><i style="--w:49%"></i><span>{{MADA}} km</span></div>
+      <div><span>Cape Town</span><i style="--w:98%"></i><span>{{CAPE}} km</span></div>
+      <div><span>Perth</span><i style="--w:100%"></i><span>{{PERTH}} km</span></div>
+    </div>
+    <p>Distances from the centre of Kreney.</p>
+  </div>
+</div></section>
+
+<style>
+.next{padding:0 0 48px}
+.next .box{padding:18px 20px;border-radius:14px;border:1px solid var(--line);max-width:880px}
+.next p{color:var(--mute)}
+.next b{color:var(--ink)}
+</style>
+<section class="next"><div class="wrap"><div class="box">
+  <p><b>Next layer:</b> the peopling of Kreney, with the Austronesian and Arabian sea routes drawn on the globe once you pick a timeline; then names for the seas, ranges and gates, the capital and largest cities, ports and provinces.</p>
+</div></div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+{
+const ms = document.querySelector(".mapscroll");
+if (ms.scrollWidth > ms.clientWidth) ms.scrollLeft = (ms.scrollWidth - ms.clientWidth) / 2;
+const R = 6371;
+let CENTER = [67, -35.8];
+const LANES = [
+  {pre: [[18.3, -34.6], [22, -36.5]], post: [[112, -34.5], [115.7, -32.05]], from: "Cape Town", to: "Perth"},
+  {pre: [[18.3, -34.6], [22, -36.5]], post: [[135, -40], [143, -39.6], [144.6, -38.3]], from: "", to: "Melbourne"}
+];
+const $ = id => document.getElementById(id);
+const canvas = $("globe"), ctx = canvas.getContext("2d");
+const proj = d3.geoOrthographic().clipAngle(90).precision(0.4);
+const path = d3.geoPath(proj, ctx);
+const grat = d3.geoGraticule10();
+let A = null, landHi = null, landLo = null, W = 0, H = 0, dpr = 1, raf = 0, dragging = false, placed = null;
+
+function place() {
+  const aeqd = d3.geoAzimuthalEquidistant().rotate([-CENTER[0], -CENTER[1]]).scale(R).translate([0, 0]);
+  const ll = p => aeqd.invert([p[0], -p[1]]);
+  const coords = A.polys.map(p => p.rings.map(r => { const o = r.map(ll); o.push(o[0]); return o; }));
+  const corr = A.route_main.map(ll);
+  placed = {
+    feat: {type: "Feature", geometry: {type: "MultiPolygon", coordinates: coords}},
+    gates: Object.entries(A.gates).map(([k, v]) => [k, ll(v)]),
+    lanes: LANES.map(l => {
+      const last = l.pre[l.pre.length - 1];
+      const c = d3.geoDistance(last, corr[0]) < d3.geoDistance(last, corr[corr.length - 1]) ? corr : corr.slice().reverse();
+      return {line: {type: "LineString", coordinates: [...l.pre, ...c, ...l.post]}, from: l.pre[0], to: l.post[l.post.length - 1], fromName: l.from, toName: l.to};
+    })
+  };
+}
+function resize() {
+  const r = $("globeWrap").getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2); W = r.width; H = r.height;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  proj.translate([W / 2, H / 2]); draw();
+}
+function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }
+const visible = p => d3.geoDistance(p, [-proj.rotate()[0], -proj.rotate()[1]]) < Math.PI / 2 - 0.03;
+function label(p, t, color) {
+  if (!visible(p)) return;
+  const [x, y] = proj(p);
+  ctx.font = "600 13px 'Source Sans 3', sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(10,33,50,.85)"; ctx.fillStyle = color;
+  ctx.strokeText(t, x + 8, y + 4); ctx.fillText(t, x + 8, y + 4);
+}
+function draw() {
+  if (!W) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const k = proj.scale();
+  ctx.beginPath(); path({type: "Sphere"});
+  const g = ctx.createRadialGradient(W / 2 - k * .3, H / 2 - k * .3, k * .1, W / 2, H / 2, k);
+  g.addColorStop(0, "#1a5574"); g.addColorStop(1, "#0d3047"); ctx.fillStyle = g; ctx.fill();
+  ctx.beginPath(); path(grat); ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = 1; ctx.stroke();
+  const land = dragging ? landLo : landHi;
+  if (land) { ctx.beginPath(); path(land); ctx.fillStyle = "#7f7c6a"; ctx.fill(); }
+  if (placed) {
+    ctx.beginPath(); path(placed.feat); ctx.fillStyle = "#ffc94d"; ctx.fill("evenodd"); ctx.strokeStyle = "#5c4100"; ctx.lineWidth = .7; ctx.stroke();
+    ctx.setLineDash([6, 5]); ctx.lineWidth = 1.8; ctx.strokeStyle = "#7fe0d4";
+    placed.lanes.forEach(l => { ctx.beginPath(); path(l.line); ctx.stroke(); }); ctx.setLineDash([]);
+    placed.lanes.forEach(l => [[l.from, l.fromName], [l.to, l.toName]].forEach(([p, n]) => {
+      if (!n || !visible(p)) return;
+      const [x, y] = proj(p); ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fillStyle = "#7fe0d4"; ctx.fill(); label(p, n, "#bff5ee");
+    }));
+    const names = k * (2200 / R) > 300;
+    placed.gates.forEach(([n, p]) => {
+      if (!visible(p)) return;
+      const [x, y] = proj(p); ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fillStyle = "#ff6b6b"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+      if (names) label(p, n, "#ffd0d0");
+    });
+    if (visible(CENTER)) { const [x, y] = proj(CENTER); ctx.font = "600 17px Spectral, serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(10,33,50,.9)"; ctx.fillStyle = "#fff3cf"; const off = k * 0.18 + 10; ctx.strokeText("Kreney", x, y - off); ctx.fillText("Kreney", x, y - off); ctx.textAlign = "left"; }
+  }
+  ctx.beginPath(); path({type: "Sphere"}); ctx.strokeStyle = "rgba(190,230,255,.35)"; ctx.lineWidth = 1.2; ctx.stroke();
+}
+const minDim = () => Math.min(W, H) || 600;
+const fitScale = () => 0.3 * minDim() / Math.sin(Math.min(1.4, 2 * 3300 / R));
+let anim = 0;
+function flyTo(center, scale, ms_ = 700) {
+  cancelAnimationFrame(anim);
+  const r0 = proj.rotate(), r1 = [-center[0], -center[1], 0];
+  r1[0] = r0[0] + ((((r1[0] - r0[0]) % 360) + 540) % 360 - 180);
+  const iR = d3.interpolate(r0, r1), iS = d3.interpolate(proj.scale(), scale);
+  const dur = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : ms_, t0 = performance.now();
+  const step = now => { const t = Math.min(1, (now - t0) / dur), e = d3.easeCubicInOut(t); proj.rotate(iR(e)).scale(iS(e)); draw(); if (t < 1) anim = requestAnimationFrame(step); };
+  anim = requestAnimationFrame(step);
+}
+const zoomBy = f => flyTo([-proj.rotate()[0], -proj.rotate()[1]], Math.max(minDim() * .42, Math.min(minDim() * 40, proj.scale() * f)), 350);
+$("zin").addEventListener("click", () => zoomBy(1.5));
+$("zout").addEventListener("click", () => zoomBy(1 / 1.5));
+$("zfit").addEventListener("click", () => flyTo(CENTER, fitScale()));
+let drag = null;
+canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); cancelAnimationFrame(anim); drag = {x: e.clientX, y: e.clientY, r: proj.rotate()}; });
+canvas.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.hypot(dx, dy) < 3 && !dragging) return;
+  dragging = true;
+  const k = 57.3 / proj.scale();
+  proj.rotate([drag.r[0] + dx * k, Math.max(-89, Math.min(89, drag.r[1] - dy * k)), 0]); schedule();
+});
+const end = () => { drag = null; dragging = false; schedule(); };
+canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
+canvas.addEventListener("keydown", e => {
+  const m = {ArrowLeft: [5, 0], ArrowRight: [-5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5]}[e.key];
+  if (!m) return; e.preventDefault();
+  const r = proj.rotate(), k = 600 / proj.scale(); proj.rotate([r[0] + m[0] * k, Math.max(-89, Math.min(89, r[1] + m[1] * k)), 0]); schedule();
+});
+const ro = new ResizeObserver(resize); ro.observe($("globeWrap"));
+Promise.all(["kreney.json", "land-hi.json", "land-lo.json"].map(u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); })))
+  .then(([a, hi, lo]) => {
+    A = a; if (Array.isArray(a.center)) CENTER = a.center;
+    landHi = topojson.feature(hi, hi.objects.land); landLo = topojson.feature(lo, lo.objects.land);
+    $("loading").remove(); resize(); place();
+    proj.rotate([-CENTER[0], -CENTER[1], 0]).scale(fitScale()); draw();
+  })
+  .catch(() => { $("loading").textContent = "Couldn't load the globe data. Reload to try again."; });
+}
+</script>
+</body>
+</html>
