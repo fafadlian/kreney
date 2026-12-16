@@ -1,42 +1,42 @@
 {
- "land": 4310000.0,
- "core": 4246000.0,
- "far_south": 28000.0,
+ "land": 4212000.0,
+ "core": 4151000.0,
+ "far_south": 16000.0,
  "parts": {
-  "main": 2562000.0,
-  "second": 1149000.0,
-  "chain": 535000.0
+  "main": 2569000.0,
+  "second": 1148000.0,
+  "chain": 434000.0
  },
- "inland_sea": 145000.0,
- "desert": 108000.0,
+ "inland_sea": 143000.0,
+ "desert": 110000.0,
  "breadbasket": 165000.0,
  "peak": 5270.0,
  "hotspot": 3850.0,
  "arc_max": 5270.0,
- "safe": 230.0,
+ "safe": 220.0,
  "gap": 200.0,
- "density": 70,
- "peak50": 110.0,
+ "density": 71,
+ "peak50": 120.0,
  "dens_bins": [
   15.4,
-  17.4,
-  66.2,
-  1.0,
+  17.0,
+  64.3,
+  3.3,
   0.0,
   0.0
  ],
  "gate_w": {
-  "West gate": 30.0,
-  "East gate": 120.0
+  "West gate": 60.0,
+  "East gate": 170.0
  },
  "territory": 710000.0,
- "span_main_ns": 2820.0,
+ "span_main_ns": 2980.0,
  "deep": 6100.0,
  "lat_span": [
   -22.8,
   -64.6
  ],
- "lake": 70000.0,
+ "lake": 71000.0,
  "span_we": 3870.0,
  "span_ns": 4730.0,
  "dist": {

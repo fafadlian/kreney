@@ -77,10 +77,15 @@ def volcano(x, y, s=1.0):
 def plates():
     g = []
     k = SCALE
-    for line, side in ((O["trench_w"], "left"), (O["trench_sw"], "right")):
+    for line, side in ((O["trench_w"], "left"), (O["trench_sw"], "left")):
         g.append('<path class="trench" d="M' + "L".join(P(*p) for p in smooth(line, 2)) + '"/>')
         g.append(f'<path class="teeth" d="{teeth(smooth(line, 2), side, 46 * k, 13 * k, 12 * k)}"/>')
-    g.append('<path class="collide" d="M' + "L".join(P(*p) for p in smooth(O["axis"])) + '"/>')
+    for sg in O["rift"]:
+        g.append('<path class="rift" d="M' + "L".join(P(*p) for p in sg) + '"/>')
+    for tf in O["rift_tf"]:
+        g.append('<path class="tf" d="M' + "L".join(P(*p) for p in tf) + '"/>')
+    rx, ry = O["rift_junction"]
+    g.append(f'<circle class="junc" cx="{rx / SCALE:.1f}" cy="{-ry / SCALE:.1f}" r="7"/>')
     jx, jy = O["junction"]
     g.append(f'<circle class="junc" cx="{jx / SCALE:.1f}" cy="{-jy / SCALE:.1f}" r="9"/>')
     return g
@@ -97,7 +102,7 @@ g.append(f'<g class="riv" transform="scale({1 / SCALE:.5f})">' + "".join(
 g.append('<path class="route" d="M' + "L".join(P(*p) for p in O["route"]) + '"/>')
 px, py = L["peak"]
 g.append(f'<path class="peak" d="M{px / SCALE:.1f} {-py / SCALE - 14:.1f}l12 21h-24z"/>')
-for vx, vy in L["spv"] + L["arcs"]:
+for vx, vy in L["spv"] + L["arcs"] + O["rift_volc"] + O["hot_chain"][:1]:
     g.append(volcano(vx, vy, 0.95))
 hx, hy = L["hotspot"]
 g.append(volcano(hx, hy, 1.3))
@@ -135,13 +140,13 @@ T = [
     (eg[0] + 4 * SCALE, eg[1] + 16 * SCALE, f"East gate · {fmt(S['gate_w']['East gate'])} km", "gt", 16, "middle", None),
     (hx + 16 * SCALE, hy - 3 * SCALE, f"Active volcano · {fmt(S['hotspot'])} m", "pt", 16, "start", None),
     (hx + 16 * SCALE, hy - 19 * SCALE, "hotspot, far from the sea road", "vsub", 14, "start", None),
-    (n["arc"][0], n["arc"][1], "volcanic arc", "vlab", 17, "middle", 52),
+    (n["arc"][0], n["arc"][1], "hotspot chain", "vlab", 17, "middle", 38),
     (*n["afr"], "African plate", "plate", 24, "middle", -90),
     (*n["aus"], "Australian plate", "plate", 24, "middle", None),
     (*n["ant"], "Antarctic plate", "plate", 24, "middle", None),
     (O["trench_w"][1][0] - 12 * SCALE, O["trench_w"][1][1] - 60, "trench", "tr", 14, "middle", -86),
     (O["trench_sw"][3][0] - 12 * SCALE, O["trench_sw"][3][1] - 10 * SCALE, "trench", "tr", 14, "middle", 42),
-    (O["axis"][4][0], O["axis"][4][1] - 10 * SCALE, "collision zone", "co", 14, "middle", 0),
+    (O["axis"][4][0], O["axis"][4][1] - 10 * SCALE, "young rift", "co", 14, "middle", 0),
     (O["junction"][0] - 10 * SCALE, O["junction"][1] - 6 * SCALE, "Triple junction", "tj", 14, "end", None),
     (*n["ocean"], "Southern Indian Ocean", "ocean", 30, "middle", None),
     (-1560, -110, "Sea road from the Cape", "rt", 14, "middle", -2),

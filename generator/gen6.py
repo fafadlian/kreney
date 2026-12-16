@@ -1,4 +1,4 @@
-"""Kreney v5 generator, terrain first: the coastline is simply where the relief meets the sea.
+"""Kreney v7 generator (v6 terrain with the rift plate story), terrain first: the coastline is simply where the relief meets the sea.
 MODE=main (1 km cells, the populated core) or MODE=over (3 km cells, down to Antarctica)."""
 import os, math, json, time, heapq
 import numpy as np
@@ -112,20 +112,46 @@ def cone(x, y, h, r, crater=True):
 # ---------------------------------------------------------------- 1. crust from the organic outlines
 P = [Perlin(500 + k) for k in range(18)]
 main = raster([D.MAIN]) & ~raster([D.INLAND_SEA])
-# sinuous strait: a tube of varying width along a spline
-cl = np.array(D.STRAIT, float)
+# the strait is the third arm of the rift: a chain of pull-apart basins, offset left and right, joined by narrows
 sp = catmull([tuple(p[:2]) for p in D.STRAIT], closed=False, step=3)
-seg = np.r_[0, np.cumsum(np.hypot(*np.diff(cl[:, :2], axis=0).T))]
-ssp = np.r_[0, np.cumsum(np.hypot(*np.diff(sp, axis=0).T))]; ssp *= seg[-1] / ssp[-1]
-wid = np.interp(ssp, seg, cl[:, 2])
+ssp = np.r_[0, np.cumsum(np.hypot(*np.diff(sp, axis=0).T))]
+s_tan = np.gradient(sp, axis=0); s_tan /= np.linalg.norm(s_tan, axis=1, keepdims=True)
+s_nrm = np.stack([s_tan[:, 1], -s_tan[:, 0]], 1)
+s_nrm *= np.sign(s_nrm[:, :1] + 1e-9)                   # normals point east
+def s_at(f):
+    i = int(np.clip(np.searchsorted(ssp, f * ssp[-1]), 0, len(sp) - 1))
+    return sp[i], s_tan[i], s_nrm[i]
+basins, thal, horsts = [], [], []
+_rb = np.random.default_rng(71)
+for bi, (f, L, W, off) in enumerate(D.STRAIT_BASINS):
+    c, t, n = s_at(f); c = c + off * n
+    pts = []
+    for side in (1, -1):
+        for u in (np.linspace(-0.5, 0.5, 23) if side == 1 else np.linspace(0.5, -0.5, 23)):
+            hw = W / 2 * max(0.0, 1 - abs(2 * u) ** 1.5) ** 0.75 * (1 + 0.18 * _rb.uniform(-1, 1))
+            pts.append(tuple(c + u * L * t + side * hw * n))
+    basins.append(pts)
+    if W > 60:                                          # a horst island in the widest basins
+        hc = c + 0.22 * W * n * (1 if off < 0 else -1) * -1
+        horsts.append((hc, t, L * 0.32, 5.5))
 im = Image.new("L", (NX, NY), 0); dr = ImageDraw.Draw(im)
-for (px_, py_), w in zip(sp, wid):
-    cx, cy = (px_ - x0) / RES, (y1 - py_) / RES; r = w / 2 / RES
+for b in basins:
+    dr.polygon(to_px(b), fill=255)
+for (px_, py_) in sp:
+    cx, cy = (px_ - x0) / RES, (y1 - py_) / RES; r = D.STRAIT_NARROW / 2 / RES
     dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
 strait = np.array(im) > 127
+im = Image.new("L", (NX, NY), 0); dr = ImageDraw.Draw(im)
+for (px_, py_) in sp:
+    cx, cy = (px_ - x0) / RES, (y1 - py_) / RES; r = D.STRAIT_NARROW / 2 / RES
+    dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+thalweg = np.array(im) > 127
+strait_in = ndimage.distance_transform_edt(strait).astype(np.float32) * RES      # km inside the basins
 isl = np.zeros_like(main)
-for (ix, iy, ir) in D.STRAIT_ISLES:
-    isl |= np.hypot(X - ix, Y - iy) < ir
+for (hc, t, L, W) in horsts:
+    u = (X - hc[0]) * t[0] + (Y - hc[1]) * t[1]; v = -(X - hc[0]) * t[1] + (Y - hc[1]) * t[0]
+    isl |= (u / (L / 2)) ** 2 + (v / W) ** 2 < 1
+isl &= ~thalweg
 main = (main & ~strait) | isl | raster(D.SEA_ISLES)
 second = raster([D.SECOND])
 lake_m = raster([D.LAKE])
@@ -143,12 +169,75 @@ def ell_poly(cx, cy, L, W, brg, seed):
         ac *= 1 + 0.42 * sum(bump[k] * math.sin((k + 2) * a + k) for k in range(5)) / 1.8
         pts.append((cx + al * ux + ac * vx, cy + al * uy + ac * vy))
     return pts
-coast_isles = raster([ell_poly(*c[:5], seed=40 + i) for i, c in enumerate(D.ISLANDS + D.ARC_ISLANDS)], smooth=False)
+# the rift axis (spreading segments) as one dense polyline, for local directions and distances
+rift_pts, rift_tan = [], []
+for sg in D.RIFT:
+    a_, b_ = np.array(sg[0], float), np.array(sg[1], float)
+    m_ = max(2, int(np.linalg.norm(b_ - a_) / 3))
+    for t_ in np.linspace(0, 1, m_):
+        rift_pts.append(a_ + t_ * (b_ - a_)); rift_tan.append((b_ - a_) / np.linalg.norm(b_ - a_))
+rift_pts, rift_tan = np.array(rift_pts), np.array(rift_tan)
+rift_tree = cKDTree(rift_pts)
+
+def block_frame(cx, cy, brg_fallback):
+    """Local frame of a fault block: along the rift, and toward the rift axis."""
+    d_, i_ = rift_tree.query([cx, cy])
+    t_ = rift_tan[i_]
+    to_ax = rift_pts[i_] - np.array([cx, cy])
+    n_ = np.array([-t_[1], t_[0]])
+    if np.dot(n_, to_ax) < 0:
+        n_ = -n_
+    return t_, n_, d_
+
+def block_poly(cx, cy, L, W, seed):
+    """A tilted fault block: long and straight-sided along the rift, pointed ends, ragged in detail."""
+    r = np.random.default_rng(seed)
+    t_, n_, _ = block_frame(cx, cy, 0)
+    rot = math.radians(r.uniform(-9, 9)); c_, s_ = math.cos(rot), math.sin(rot)
+    t_ = np.array([c_ * t_[0] - s_ * t_[1], s_ * t_[0] + c_ * t_[1]]); n_ = np.array([-t_[1], t_[0]]) * np.sign(np.dot(np.array([-t_[1], t_[0]]), n_))
+    pts = []
+    nexp = r.uniform(1.15, 1.5)                          # between a rhomb (1) and an ellipse (2): pointed ends
+    shear = r.uniform(-0.35, 0.35)                       # blocks are often lozenges, cut by oblique faults
+    bump = r.uniform(-1, 1, 7)
+    for i in range(72):
+        a = 2 * math.pi * i / 72; ca, sa = math.cos(a), math.sin(a)
+        u = L / 2 * np.sign(ca) * abs(ca) ** (2 / nexp)
+        v = W / 2 * np.sign(sa) * abs(sa) ** (2 / nexp)
+        v *= 1 + 0.30 * sum(bump[k] * math.sin((k + 2) * a + 1.3 * k) for k in range(7)) / 2.2
+        u += shear * v
+        if v < 0:
+            v *= 0.85
+        pts.append((cx + u * t_[0] + v * n_[0], cy + u * t_[1] + v * n_[1]))
+    return pts, t_, n_
+
+block_shapes = []
+for i, c in enumerate(D.ISLANDS[:9]):
+    r_ = np.random.default_rng(300 + i)
+    L, W = c[2] * r_.uniform(0.6, 1.45), c[3] * r_.uniform(0.6, 0.95)
+    _t, _n, _ = block_frame(c[0], c[1], 0)
+    jx, jy = c[0] + r_.uniform(-18, 18) * _n[0] + r_.uniform(-25, 25) * _t[0], c[1] + r_.uniform(-18, 18) * _n[1] + r_.uniform(-25, 25) * _t[1]
+    if i == 0:
+        jx, jy = c[0], c[1]                              # the West gate island stays put
+    pts, t_, n_ = block_poly(jx, jy, L, W, 300 + i)
+    block_shapes.append((pts, jx, jy, L, W, c[5], t_, n_))
+for i, c in enumerate(D.BLOCK_SLIVERS):
+    pts, t_, n_ = block_poly(c[0], c[1], c[2], c[3], 400 + i)
+    block_shapes.append((pts, c[0], c[1], c[2], c[3], c[4], t_, n_))
+shield_polys = []
+for i, (hx, hy, hr, hh, st) in enumerate(D.HOT_CHAIN):
+    shield_polys.append(ell_poly(hx, hy, 2.1 * hr, 1.8 * hr, 37 * i, seed=60 + i))
+for i, (vx, vy, vh, vr, st) in enumerate(D.RIFT_VOLCANOES):
+    vx, vy = D.k((vx, vy))
+    shield_polys.append(ell_poly(vx, vy, 1.5 * vr, 1.3 * vr, 50 * i, seed=80 + i))
+coast_isles = raster([ell_poly(*c[:5], seed=40 + i) for i, c in enumerate(D.ISLANDS[9:])] + [b[0] for b in block_shapes] + shield_polys, smooth=False)
 base = main | second | coast_isles
 sd = (ndimage.distance_transform_edt(base) - ndimage.distance_transform_edt(~base)).astype(np.float32) * RES
 protect = np.ones_like(X)
 for (sx_, sy_, _w) in D.STRAIT:
     protect *= 1 - 0.6 * np.exp(-((X - sx_) ** 2 + (Y - sy_) ** 2) / (2 * 90 ** 2))      # the strait keeps its course
+rough = np.ones_like(X)
+for (sx_, sy_, _w) in D.STRAIT:
+    rough *= 1 - 0.25 * np.exp(-((X - sx_) ** 2 + (Y - sy_) ** 2) / (2 * 90 ** 2))       # but its banks stay rough
 wx = (75 * fbm(P[0], X, Y, 520, 3) + 26 * fbm(P[0], X, Y, 140, 3, offset=7.7)) * protect
 wy = (75 * fbm(P[1], X, Y, 520, 3, offset=3.3) + 26 * fbm(P[1], X, Y, 140, 3, offset=1.9)) * protect
 Xw, Yw = X + wx, Y + wy
@@ -185,9 +274,19 @@ belt *= win_s * (0.45 + 0.75 * ridged(P[6], Xw, Yw, 40, 5))
 belt_floor = 0.0
 
 # volcanic arc: raised floor + cones
-arc_floor = ridge_env([(x, y, 160, 48) for x, y in D.ARC_LINE]) * (0.75 + 0.6 * fbm(P[7], Xw, Yw, 160, 3, offset=9.1))
+arc_floor = 0.0
 isl_relief = np.zeros_like(X)
-for (cx, cy, L, W, b, h) in D.ISLANDS:
+blk_rel = np.zeros_like(X)
+for (pts, cx, cy, L, W, h, t_, n_) in block_shapes:      # tilted blocks: high scarp facing the rift, long gentle back slope
+    u = (Xw - cx) * t_[0] + (Yw - cy) * t_[1]; v = (Xw - cx) * n_[0] + (Yw - cy) * n_[1]
+    u = (X - cx) * t_[0] + (Y - cy) * t_[1]; v = (X - cx) * n_[0] + (Y - cy) * n_[1]
+    q = np.clip((v + 0.5 * W) / W, 0, 1.15)
+    tilt_ = np.where(q <= 1, q ** 1.4, np.clip(1 - (q - 1) / 0.15, 0, 1))
+    along = np.exp(-(u / (0.48 * L)) ** 6)
+    blk_rel = np.maximum(blk_rel, h * tilt_ * (np.abs(u) < 0.6 * L))
+blk_in = ndimage.distance_transform_edt(raster([b[0] for b in block_shapes], smooth=False)).astype(np.float32) * RES
+isl_relief = np.maximum(isl_relief, blk_rel * np.clip(blk_in / 9, 0, 1) ** 0.7)     # relief stays inside each block's outline
+for (cx, cy, L, W, b, h) in D.ISLANDS[9:]:
     t = math.radians(b); ux, uy = math.sin(t), math.cos(t)
     u = (X - cx) * ux + (Y - cy) * uy; v = -(X - cx) * uy + (Y - cy) * ux
     isl_relief = np.maximum(isl_relief, h * np.exp(-((u / (0.42 * L)) ** 2 + (v / (0.38 * W)) ** 2) ** 1.2))
@@ -195,8 +294,14 @@ isl_relief *= (0.3 + 0.9 * ridged(P[6], Xw, Yw, 45, 5))
 volc = np.zeros_like(X)
 for v in D.SPINE_VOLCANOES + D.ARC_VOLCANOES + [D.HOTSPOT]:
     volc = np.maximum(volc, cone(*v))
-for v in D.OLD_CONES:
-    volc = np.maximum(volc, cone(*v, crater=False) * 0.8)
+for (hx, hy, hr, hh, st) in D.HOT_CHAIN:                # shields: broad and low-angled, the old ones worn down
+    sh = cone(hx, hy, hh, hr * (1.25 if st == "active" else 1.05), crater=(st == "active"))
+    volc = np.maximum(volc, sh if st == "active" else sh * (0.7 + 0.3 * ridged(P[11], Xw, Yw, 18, 4)))
+for (vx, vy, vh, vr, st) in D.RIFT_VOLCANOES:
+    vx, vy = D.k((vx, vy))
+    volc = np.maximum(volc, cone(vx, vy, vh, vr, crater=(st == "active")))
+for v in D.HOTSPOT_TRAIL:
+    volc = np.maximum(volc, cone(*v, crater=False) * (0.65 + 0.35 * ridged(P[11], Xw, Yw, 14, 4)))
 _r = np.random.default_rng(9)
 for (vx, vy, vh, vr) in D.ARC_VOLCANOES:
     for _ in range(_r.integers(1, 4)):
@@ -206,13 +311,14 @@ for (vx, vy, vh, vr) in D.ARC_VOLCANOES:
 # chain toward Antarctica on the Kerguelen Plateau
 chain_xy = [fwd(lo, la) for lo, la, *_ in D.SOUTH_CHAIN]
 plateau = ridge_env([(x, y, 300, 110) for x, y in chain_xy])
+Xc = X + 12 * fbm(P[10], X, Y, 30, 3); Yc = Y + 12 * fbm(P[10], X, Y, 30, 3, offset=6.6)
 chain = np.zeros_like(X)
 for (lo, la, L, W, b, h, isv), (cx, cy) in zip(D.SOUTH_CHAIN, chain_xy):
     if isv:
         chain = np.maximum(chain, cone(cx, cy, h, W * 0.75) + 420 * np.exp(-((X - cx) ** 2 + (Y - cy) ** 2) / (W * 0.6) ** 2))
     else:
         t = math.radians(b); ux, uy = math.sin(t), math.cos(t)
-        u = (X - cx) * ux + (Y - cy) * uy; v = -(X - cx) * uy + (Y - cy) * ux
+        u = (Xc - cx) * ux + (Yc - cy) * uy; v = -(Xc - cx) * uy + (Yc - cy) * ux
         e = (u / (L * 0.55)) ** 2 + (v / (W * 0.55)) ** 2
         chain = np.maximum(chain, (420 + h * 0.75) * np.exp(-e ** 1.6))
 chain *= (0.55 + 0.6 * ridged(P[7], Xw, Yw, 30, 5))
@@ -240,16 +346,44 @@ for tl in (D.TRENCH_WEST, D.TRENCH_SW):
     dr_t.line([((x - x0) / RES, (y1 - y) / RES) for x, y in sp_t], fill=255, width=2)
 d_tr = ndimage.distance_transform_edt(np.array(im_t) < 128).astype(np.float32) * RES
 off = np.clip(-sdw, 0, None)
+r_pts, r_tan, fz_lines = [list(rift_pts)], [list(rift_tan)], []
+for kind, (a_, b_) in D.SW_RIDGE + D.EAST_RIDGE:
+    a_, b_ = np.array(a_, float), np.array(b_, float); tt = (b_ - a_) / np.linalg.norm(b_ - a_)
+    if kind == "ridge":
+        for t_ in np.linspace(0, 1, max(2, int(np.linalg.norm(b_ - a_) / 4))):
+            r_pts[0].append(a_ + t_ * (b_ - a_)); r_tan[0].append(tt)
+    else:
+        fz_lines.append((a_ - 1400 * tt, b_ + 1400 * tt))          # the transform's dead trace runs on as a fracture zone
+r_pts, r_tan = np.array(r_pts[0]), np.array(r_tan[0])
+d_rg, i_rg = cKDTree(r_pts).query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1)
+d_rg = d_rg.reshape(X.shape).astype(np.float32); i_rg = i_rg.reshape(X.shape)
+abyss = np.clip(2600 + 350 * np.sqrt(d_rg / 22.0), 2600, 5700)               # older floor sits deeper
+tx_, ty_ = r_tan[i_rg, 0], r_tan[i_rg, 1]
+ua, va = X * tx_ + Y * ty_, -X * ty_ + Y * tx_
+hills = fbm(P[10], ua * 0.22, va, 22, 3, offset=1.7)                         # abyssal hills run along the ridges
+im_f = Image.new("L", (NX, NY), 0); dr_f = ImageDraw.Draw(im_f)
+for a_, b_ in fz_lines:
+    dr_f.line([((a_[0] - x0) / RES, (y1 - a_[1]) / RES), ((b_[0] - x0) / RES, (y1 - b_[1]) / RES)], fill=255, width=1)
+d_fz = ndimage.distance_transform_edt(np.array(im_f) < 128).astype(np.float32) * RES
+rift_d = rift_tree.query(np.stack([(X + 0.25 * wx).ravel(), (Y + 0.25 * wy).ravel()], 1), workers=-1)[0].reshape(X.shape).astype(np.float32)
+_n = len(D.ARC_LINE)
+swell = np.clip(ridge_env([(x, y, 1.0 - 0.55 * i / max(1, _n - 1), 150) for i, (x, y) in enumerate(D.ARC_LINE)]), 0, 1)
 SWf = (185 - 145 * np.exp(-(d_tr / 260) ** 2)) * np.clip(0.95 + 1.1 * fbm(P[17], X, Y, 520, 3), 0.35, 1.7)
-zsea = -12 - 150 * (1 - np.exp(-off / 45)) - 3750 * (1 - np.exp(-np.clip(off - SWf, 0, None) / 75))
+SWf = SWf * (1 - 0.8 * np.clip(swell * 1.5, 0, 1))                         # volcanic islands have narrow shelves
+zsea = -12 - 150 * (1 - np.exp(-off / 45)) - (abyss - 162) * (1 - np.exp(-np.clip(off - SWf, 0, None) / 75))
 zsea -= 3000 * np.exp(-(d_tr / 50) ** 2) * np.clip((off - 25) / 40, 0, 1)
-zsea += 260 * fbm(P[17], Xw, Yw, 200, 4, offset=4.4) * np.clip((off - SWf) / 200, 0, 1)
+deepw = np.clip((off - SWf) / 200, 0, 1)
+zsea += (110 * fbm(P[17], Xw, Yw, 200, 3, offset=4.4) + 180 * hills) * deepw
+zsea -= 260 * np.exp(-(d_fz / 9) ** 2) * deepw * np.clip(d_rg / 60, 0, 1) * (0.7 + 0.5 * fbm(P[14], X, Y, 120, 2))   # fracture zones
+zsea -= 380 * np.exp(-(rift_d / 13) ** 2) * np.clip((off - 8) / 25, 0, 1) * (0.6 + 0.6 * fbm(P[14], X, Y, 90, 3, offset=2.2))  # axial valleys
+for v in D.HOT_SEAMOUNTS + D.TRAIL_SEAMOUNTS:                                     # drowned volcanoes
+    zsea = zsea + cone(v[0], v[1], v[2], v[3] * 1.6, crater=False)
 if MODE == "over" or True:
-    plat_env = ridge_env([(x, y, 1.0, 170) for x, y in chain_xy]) if len(chain_xy) else 0
+    plat_env = ridge_env([(x, y, 1.0, w) for (x, y), w in zip(chain_xy, D.PLATEAU_WIDTH)]) if len(chain_xy) else 0
+    plat_env = plat_env * np.clip(0.8 + 0.45 * fbm(P[14], Xw, Yw, 220, 3), 0.4, 1.2)
     zsea = np.maximum(zsea, -6000 + 5730 * np.clip(plat_env, 0, 1) ** 0.35)     # the plateau under the southern chain
-arc_env = ridge_env([(x, y, 1.0, 80) for x, y in D.ARC_LINE])
-zsea = np.maximum(zsea, -6000 + 5800 * np.clip(arc_env, 0, 1) ** 0.35)          # the volcanic arc's own ridge
-coastn = (110 * fbm(P[16], Xw, Yw, 130, 3) + 40 * fbm(P[16], Xw * 1.3, Yw * 1.3, 36, 3, offset=2.2)) * np.exp(-(sdw / 110) ** 2) * protect ** 2
+zsea = zsea + 750 * swell * np.clip((off - SWf - 20) / 120, 0, 1)                 # the hotspot swell, in deep water only                                         # the hotspot swell, highest at the active end
+coastn = (110 * fbm(P[16], Xw, Yw, 130, 3) + 40 * fbm(P[16], Xw * 1.3, Yw * 1.3, 36, 3, offset=2.2)) * np.exp(-(sdw / 110) ** 2) * rough
 H = np.where(sdw > 0, crust + tilt * np.clip(sdw / 60, 0, 1), zsea) + belt_floor + arc_floor \
     + relief + macro + detail * (70 + 0.25 * np.clip(relief, 0, 2000)) + coastn \
     + 40 * fbm(P[4], Xw * 1.3, Yw * 1.3, 44, octaves_for(44 / 2 ** 2) if RES > 1.5 else 3, gain=0.5) * np.exp(-(sdw / 70) ** 2)
@@ -261,7 +395,7 @@ H = H + (700 * bs - 520 * lowd * bs) * (H > 0)
 # the great lake: a broad basin carved into the land; it fills to its rim
 sdl = (ndimage.distance_transform_edt(lake_m) - ndimage.distance_transform_edt(~lake_m)).astype(np.float32) * RES
 sdl = ndimage.map_coordinates(sdl, [(y1 - Yw) / RES - 0.5, (Xw - x0) / RES - 0.5], order=1, mode="nearest")
-sdl = sdl + 16 * fbm(P[15], Xw, Yw, 60, 4) + 7 * fbm(P[15], Xw, Yw, 18, 3, offset=3.1)
+sdl = sdl + 30 * fbm(P[15], Xw, Yw, 70, 4) + 16 * fbm(P[15], Xw, Yw, 20, 3, offset=3.1) + 6 * fbm(P[15], Xw, Yw, 6, 2, offset=7.3)
 isle = np.hypot(X - D.LAKE_ISLE[0], Y - D.LAKE_ISLE[1]) - D.LAKE_ISLE[2] * SCL - 8 * fbm(P[15], Xw, Yw, 12, 3, offset=8.8)
 ring = (sdl < -15) & (sdl > -45) & (H > 0)
 Lv = float(np.percentile(H[ring], 25)) if ring.any() else 150.0     # the lake sits at the level of its plain
@@ -270,10 +404,24 @@ near = np.clip(-sdl / 40, 0, 1) ** 0.8
 H = np.where(sdl > 0, np.minimum(H, np.maximum(Lv - 6 - 3.5 * sdl, max(Lv - 190, 20.0))),
              np.where((sdl > -40) & (H > 0), Lv + 4 + (np.maximum(H, Lv + 4) - Lv - 4) * near, H))
 H = np.where(isle < 0, np.maximum(H, 60 - 6 * isle), H)
-# the strait to the Inland Sea stays open water all the way
-st_w = ndimage.map_coordinates(strait.astype(np.float32), [(y1 - Yw) / RES - 0.5, (Xw - x0) / RES - 0.5], order=1, mode="nearest") > 0.5
-st_w &= ~ndimage.map_coordinates(isl.astype(np.float32), [(y1 - Yw) / RES - 0.5, (Xw - x0) / RES - 0.5], order=1, mode="nearest").astype(bool)
-H = np.where(st_w, np.minimum(H, -35 - 60 * ndimage.distance_transform_edt(st_w) * RES / 10), H)
+# the strait stays open along its thalweg and in the basin cores; the pull-apart basins are deep
+wrp = lambda a: ndimage.map_coordinates(a.astype(np.float32), [(y1 - Yw) / RES - 0.5, (Xw - x0) / RES - 0.5], order=1, mode="nearest")
+st_in = wrp(strait_in) - wrp(ndimage.distance_transform_edt(~strait).astype(np.float32) * RES)
+st_sd = st_in + 3.5 * fbm(P[16], Xw, Yw, 14, 3, offset=5.1) + 2.0 * fbm(P[16], Xw, Yw, 4, 2, offset=1.1)
+st_core = (st_sd > 0) | (wrp(thalweg) > 0.5)
+st_core &= ~(wrp(isl) > 0.5)
+H = np.where(st_core, np.minimum(H, -25 - 80 * np.clip(st_sd, 0, 25)), H)
+# rift shoulders: the strait's flanks were lifted as it opened, steeply on the east side
+_tree_s = cKDTree(sp)
+_d, _i = _tree_s.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1)
+_d = _d.reshape(X.shape); _i = _i.reshape(X.shape)
+east = ((X - sp[_i, 0]) * s_nrm[_i, 0] + (Y - sp[_i, 1]) * s_nrm[_i, 1]) > 0
+d_edge = ndimage.distance_transform_edt(H > 0).astype(np.float32) * RES
+endfade = np.clip(ssp[_i] / 60, 0, 1) * np.clip((ssp[-1] - ssp[_i]) / 40, 0, 1)
+hs = np.where(east, D.RIFT_SHOULDER[1], D.RIFT_SHOULDER[0])
+ws = np.where(east, 16.0, 26.0)
+shoulder = hs * (d_edge / ws) * np.exp(1 - d_edge / ws) * np.exp(-(np.clip(_d - 25, 0, None) / 90) ** 2) * endfade
+H = np.where(H > 0, H + shoulder * (0.75 + 0.4 * ridged(P[3], Xw, Yw, 30, 4)), H)
 # keep the Spine's summit near 5,100 m
 spz = np.maximum.reduce([ridge_env(c) for c in D.SPINES]) > 1200
 top = float(H[spz].max())

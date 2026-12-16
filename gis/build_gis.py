@@ -214,9 +214,10 @@ def main():
     recs = []
     for i, r in land.iterrows():
         g = r.geometry
-        typ = "continent" if r.part == "mainland" else ("island" if r.a >= 100 else "islet")
+        is_main = r.part == "mainland" and i == 0
+        typ = "continent" if is_main else ("island" if r.a >= 100 else "islet")
         p = base(notes=None)
-        if r.part == "mainland":
+        if is_main:
             p.update(name="Kreney", name_status="agreed", name_note="Name of the continent.")
             p["name_status"] = "agreed"
         p.update(kid=kid("LND", i + 1), feature_type=typ, island_group=r.part, max_elev_m=emax(g),
@@ -432,13 +433,6 @@ def main():
                  parent_kid=kid("RNG", parent_i + 1) if parent_i is not None else None,
                  max_elev_m=emax(g), area_km2=area_km2(g), **label(g))
         recs.append((g, p))
-    # the volcanic arc of the south-west islands
-    arc = km_to_ll(LineString(D.ARC_LINE).buffer(70).intersection(
-        stransform(lambda x, y, z=None: (np.asarray(x) / 1000, np.asarray(y) / 1000), land_k)))
-    p = base(source="design6", notes="Volcanic island arc above the south-west trench.")
-    p.update(kid=kid("RNG", len(recs) + 1), feature_type="volcanic arc", max_elev_m=emax(arc),
-             area_km2=area_km2(arc), **label(arc))
-    recs.append((arc, p))
     R["mountain_ranges"] = recs
     print("ranges", len(recs))
 
@@ -450,23 +444,18 @@ def main():
     # volcanoes from the kit and the design
     volc = []
     for _, r in feats.iterrows():
-        if r.kind in ("active volcano", "summit"):
+        if r.kind == "summit" or r.kind.endswith(" volcano"):
             x, y = to_k(r.geometry.x, r.geometry.y)
-            volc.append((x, y, "active", r["name"], r.kind == "summit"))
-    for c in D.OLD_CONES:
-        volc.append((c[0] * 1000, c[1] * 1000, "extinct", "Old arc cone", False))
-    for (lo, la, L, W, b, h, isv) in D.SOUTH_CHAIN:
-        if isv:
-            x, y = to_k(lo, la)
-            volc.append((x, y, "active", "Far-south chain volcano", False))
+            st = "active" if r.kind == "summit" else r.kind.split()[0]
+            volc.append((x, y, st, r["name"], r.kind == "summit"))
     for d in pk:
         d.update(vs="not volcanic", vnote=None)
     for x, y, st, nm, is_top in volc:
         near = min(pk, key=lambda d: (d["x"] - x) ** 2 + (d["y"] - y) ** 2)
         dist = math.hypot(near["x"] - x, near["y"] - y)
-        if dist < 25_000 and near["vs"] == "not volcanic":
+        if dist < 15_000 and near["vs"] == "not volcanic":
             near.update(vs=st, vnote=nm, x=near["x"], y=near["y"])
-        elif dist >= 25_000:
+        elif dist >= 15_000:
             pk.append({"x": x, "y": y, "elev": None, "prom": None, "vs": st, "vnote": nm})
     rng_geoms = [(r[1]["kid"], r[0]) for r in R["mountain_ranges"] if r[1].get("parent_kid") is None]
     recs = []
@@ -500,15 +489,17 @@ def main():
 
     inland = Polygon(D.INLAND_SEA).buffer(25).difference(km_land)
     inland = max(inland.geoms, key=lambda g: g.area) if inland.geom_type == "MultiPolygon" else inland
-    inland_ll = km_to_ll(inland)
-    sp = catmull([tuple(q) for q in D.STRAIT], 3)
-    strait = unary_union([Point(x, y).buffer(w * 0.5 + 6, 12) for x, y, w in sp]).difference(km_land).difference(inland)
-    strait_ll = km_to_ll(strait)
+    inland_ll = km_to_ll(inland).buffer(0)
+    sp = catmull([tuple(q[:2]) for q in D.STRAIT], 3)
+    strait = LineString(sp[:, :2]).buffer(45).difference(km_land).difference(inland)
+    if strait.geom_type == "MultiPolygon":
+        strait = unary_union([g for g in strait.geoms if g.area > 30])
+    strait_ll = km_to_ll(strait).buffer(0)
     recs = []
     p = base("Inland Sea", "agreed", note="Sketch feature 3.", source="design6")
     p.update(kid="SEA-0001", feature_type="sea", sketch_number=3, area_km2=area_km2(inland_ll), **label(inland_ll))
     recs.append((inland_ll, p))
-    p = base(source="design6", notes="Winding strait joining the Inland Sea to the southern ocean.")
+    p = base(source=SOURCE, notes="Northern arm of the rift: pull-apart basins joining the Inland Sea to the channel.")
     p.update(kid="SEA-0002", feature_type="strait", area_km2=area_km2(strait_ll), **label(strait_ll))
     recs.append((strait_ll, p))
     R["marine_regions"] = recs
@@ -542,11 +533,14 @@ def main():
 
     # ------------------------------------------------------------------ tectonics, routes, territories, analysis
     recs = []
-    plates = {"West-coast trench": "African / Australian", "South-west trench": "Antarctic / African",
-              "Channel collision zone": "Australian / Antarctic"}
+    plates = {"West-coast trench": "African / Australian", "South-west trench": "African / Antarctic"}
     for _, r in pb[pb.geometry.geom_type == "LineString"].iterrows():
-        p = base(r["name"], "working", source="design6", notes=r.note)
-        p.update(feature_type=r.kind, plates=plates.get(r["name"]), length_km=length_km(r.geometry))
+        nm = r["name"]
+        pl = plates.get(nm) or ("Australian / Antarctic" if nm.startswith(("Channel", "Strait")) else
+                                "African / Antarctic" if nm.startswith("African") else "Australian / Antarctic")
+        generic = nm.startswith(("Channel rift segment", "Channel transform", "African-Antarctic ridge", "Eastern ridge"))
+        p = base("" if generic else nm, None if generic else "working", source="design6", notes=(nm + ". " if generic else "") + r.note)
+        p.update(feature_type=r.kind, plates=pl, length_km=length_km(r.geometry))
         recs.append((r.geometry, p))
     for i, r in enumerate(recs):
         r[1]["kid"] = kid("TEC", i + 1)

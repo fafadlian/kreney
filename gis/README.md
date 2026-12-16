@@ -14,20 +14,20 @@ What's in this folder:
 | `build_gis.py` | The one-time seed from the terrain generator. Not part of everyday work. |
 | `gpkg_io.py` | Shared code that creates layers and database rules. |
 
-## What's in the database (seeded 16 Dec 2026 from terrain v6.1)
+## What's in the database (seeded 16 Dec 2026 from terrain v7, the rift version)
 
 | Layer | Features | Notes |
 | --- | --- | --- |
-| `land_masses` | 81 | The continent, 32 islands (the southern island is the largest) and 48 islets, each with its area and highest point. |
-| `lakes` | 117 | 89 freshwater, 28 salt. The Great Lake is `LAK-0001`. |
-| `rivers` | 285 | One feature per river, source to mouth, rebuilt from the drainage model. Each has flow, catchment, Strahler order and what it flows into. `RIV-0001` is the largest by flow. |
-| `drainage_basins` | 211 | Catchments of every river system that ends at the sea or inland, linked to their main river. |
-| `peaks` | 124 | Every summit with at least 500 m prominence, plus 13 volcanoes (11 active, 2 extinct). `PEK-0001` is the 5,274 m highest point. |
-| `mountain_ranges` | 12 | Northern Kreneyan Alps (with its eastern arm as a sub-range), the hill country, the southern island's two ranges, the north-east range, the volcanic arc. |
+| `land_masses` | 102 | The continent, the southern island and every other island and islet, each with its area and highest point. |
+| `lakes` | 118 | Freshwater and salt lakes. The Great Lake is `LAK-0001`. |
+| `rivers` | 277 | One feature per river, source to mouth, rebuilt from the drainage model. Each has flow, catchment, Strahler order and what it flows into. `RIV-0001` is the largest by flow. |
+| `drainage_basins` | 197 | Catchments of every river system that ends at the sea or inland, linked to their main river. |
+| `peaks` | 130 | Every summit with at least 500 m prominence, including 21 volcanoes (active, dormant and extinct). `PEK-0001` is the 5,274 m highest point. |
+| `mountain_ranges` | 11 | Northern Kreneyan Alps (with its eastern arm as a sub-range), the hill country, the southern island's two ranges and the north-east range. |
 | `landform_regions` | 1 | Desert basin. |
-| `marine_regions` | 2 | Inland Sea and its strait to the southern ocean. |
-| `named_points` | 8 | North Gulf, Cradle lands, Breadbasket plains, Tropical north-east, West and East gates, the triple junction, the cradle river mouth. |
-| `tectonic_lines`, `sea_routes`, `territories` | 3, 1, 1 | Plate boundaries, the sea road, the Antarctic claim. |
+| `marine_regions` | 2 | Inland Sea, and the strait (the rift's northern arm) joining it to the channel. |
+| `named_points` | 9 | North Gulf, Cradle lands, Breadbasket plains, Tropical north-east, West and East gates, the two triple junctions, the cradle river mouth. |
+| `tectonic_lines`, `sea_routes`, `territories` | 42, 1, 1 | Trenches, rift segments, transform faults and ocean ridges; the sea road; the Antarctic claim. |
 | `provinces`, `settlements`, `roads`, `railways`, `ferries` | 0 | Empty and ready, with their fields defined. |
 | `analysis_regions` | 8 | The draft population regions. They aren't provinces. |
 
@@ -74,4 +74,4 @@ The Python console in QGIS also has GDAL, but not geopandas.
 
 ## How this relates to the generator
 
-`data/vectors/*.geojson` and `data/rasters/*.tif` are a snapshot of what the terrain generator produced (v6.1). The GeoPackage was seeded from that snapshot, but it is now the master copy for everything with a name or an ID. If the terrain is regenerated, it won't update the GeoPackage automatically. Changed coastlines or rivers have to be merged in deliberately, keeping the existing IDs. `build_gis.py --force` rebuilds from scratch, and that throws away all names and edits.
+`data/vectors/*.geojson` and `data/rasters/*.tif` are a snapshot of what the terrain generator produced (v7). The GeoPackage was seeded from that snapshot, but it is now the master copy for everything with a name or an ID. If the terrain is regenerated, it won't update the GeoPackage automatically. Changed coastlines or rivers have to be merged in deliberately, keeping the existing IDs. `build_gis.py --force` rebuilds from scratch, and that throws away all names and edits.

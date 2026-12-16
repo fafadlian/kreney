@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kreney</title>
-<meta name="claude:search" content="A shaded-relief atlas page for Kreney, a fictional continent-sized nation of 300 million people in the southern Indian Ocean where the African, Australian and Antarctic plates meet. It shows a mainland with a North Gulf, the Northern Kreneyan Alps, an inland sea joined to the ocean by a winding strait, a great lake, a closed desert basin, breadbasket plains, cradle lands and a tropical north-east; fjorded islands; a southern island with a hotspot volcano; plateau islands reaching toward an Antarctic territory; a population density map and a globe locator. Looks like a modern physical atlas plate on a night-sea page.">
+<meta name="claude:search" content="A shaded-relief atlas page for Kreney, a fictional continent-sized nation of 300 million people in the southern Indian Ocean where the African, Australian and Antarctic plates meet and a young rift opens. It shows a mainland with a North Gulf, the Northern Kreneyan Alps, an inland sea joined to the ocean by a winding strait, a great lake, a closed desert basin, breadbasket plains, cradle lands and a tropical north-east; fjorded islands; a southern island with a hotspot volcano; plateau islands reaching toward an Antarctic territory; a population density map and a globe locator. Looks like a modern physical atlas plate on a night-sea page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;1,400;1,600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
@@ -42,7 +42,8 @@ button:focus-visible,canvas:focus-visible,.mapscroll:focus-visible{outline:2px s
 .route{fill:none;stroke:var(--teal);stroke-width:3.4;stroke-dasharray:14 10}
 .trench{fill:none;stroke:#b8322a;stroke-width:3}
 .teeth{fill:#b8322a}
-.collide{fill:none;stroke:#f0a050;stroke-width:2.6;stroke-dasharray:4 7;stroke-linecap:round}
+.rift{fill:none;stroke:#f0a050;stroke-width:3.2;stroke-linecap:round}
+.tf{fill:none;stroke:#f0a050;stroke-width:1.6;stroke-dasharray:3 5}
 .junc{fill:none;stroke:#f0a050;stroke-width:3}
 .peak{fill:#2a2318;stroke:#fff;stroke-width:1.8}
 .volc{fill:#a2321e;stroke:#fff;stroke-width:1.6}
@@ -71,7 +72,7 @@ svg text{paint-order:stroke;stroke-linejoin:round}
 </style>
 <header class="top"><div class="wrap">
   <h1>Kreney</h1>
-  <p>A continent-sized nation of 300 million people in the southern Indian Ocean, built where the African, Australian and Antarctic plates meet. It has {{LAND}} km² of land, from just inside the tropics at {{LAT0}}°S down to a chain of islands near Antarctica, and sits on the sea road from the Cape to Australia. The gold numbers on the map match your sketch.</p>
+  <p>A continent-sized nation of 300 million people in the southern Indian Ocean, built where the African, Australian and Antarctic plates meet, on a young rift that is slowly pulling the southern island away. It has {{LAND}} km² of land, from just inside the tropics at {{LAT0}}°S down to a chain of islands near Antarctica, and sits on the sea road from the Cape to Australia. The gold numbers on the map match your sketch.</p>
 </div></header>
 <figure class="map">
   <div class="mapscroll" tabindex="0" aria-label="Relief map of Kreney; scrolls sideways on small screens">
@@ -80,7 +81,7 @@ svg text{paint-order:stroke;stroke-linejoin:round}
       {{MAIN_SVG}}
     </svg>
   </div>
-  <figcaption>Draft terrain built from your numbered sketch, at continent scale. Mountains and volcanoes come first, and the coast is where that relief meets the sea; rain comes from three winds, and rivers follow the land. Only major rivers are shown. Red lines with teeth are trenches (teeth point to the plate on top); the orange dotted line is the collision zone. All names are working labels. On a phone, swipe the map sideways.</figcaption>
+  <figcaption>Draft terrain built from your numbered sketch, at continent scale. Mountains and volcanoes come first, and the coast is where that relief meets the sea; rain comes from three winds, and rivers follow the land. Only major rivers are shown. Red lines with teeth are trenches (teeth point to the plate on top); orange lines are the rift, its spreading segments joined by dashed transform faults. All names are working labels. On a phone, swipe the map sideways.</figcaption>
 </figure>
 
 <style>
@@ -124,7 +125,7 @@ svg text{paint-order:stroke;stroke-linejoin:round}
   </svg>
   <div class="txt">
     <h2>Stepping stones to the ice</h2>
-    <p>South of the southern island's cape, a line of nine islands runs down a raised block of sea floor, like the real <b>Kerguelen Plateau</b> {{KERG}} km to the west. They start cool and grassy at 49°S, one holds an active volcano, and the last ones carry ice caps.</p>
+    <p>South of the southern island's cape, a scatter of islands and shoals runs down a broad oceanic plateau, like the real <b>Kerguelen Plateau</b> {{KERG}} km to the west. They start cool and grassy at 49°S, one holds an active volcano, as Heard Island does, and the last ones carry ice caps.</p>
     <p>The last island sits about <b>{{GAP}} km</b> from Antarctica across an open strait: close enough for supply ships, far enough that the ice stays separate.</p>
     <p>Across the strait, the <b>Kreney Antarctic Territory</b> is a wedge between two meridians, from the coast to the pole. That is about {{TERR}} km² of ice sheet, held for science stations, not settlement.</p>
   </div>
@@ -132,12 +133,12 @@ svg text{paint-order:stroke;stroke-linejoin:round}
 
 <section class="sec" id="plates"><div class="wrap">
   <h2>Three plates, and a sea road that stays clear of the volcanoes</h2>
-  <p class="lede">The volcanoes sit on the outer edges, where oceanic plates dive under Kreney; offshore, the trenches drop to about {{DEEP}} m, the dark lines on the map. Where the Australian and Antarctic plates push into each other, the crust folds into ridges without volcanoes. The shipping channel crosses that zone over a shallow continental shelf, like the seas around Java.</p>
+  <p class="lede">The African plate is born at a spreading ridge in the south-west ocean and moves north-east, diving under Kreney on two sides; offshore, the trenches drop to about {{DEEP}} m. Behind them, the mainland and the southern island are pulling apart along a young rift. The shipping channel runs down that rift, and a third arm of it, the strait, reaches north to the Inland Sea, the way the Red Sea, the Gulf of Aden and the East African Rift meet at Afar.</p>
   <div class="grid two">
     <article class="card" style="--c:#e0634f"><h3>West coast trench → the Northern Kreneyan Alps ②</h3><p class="n">African plate dives under the mainland · volcanoes up to {{ARC}} m</p><p>A deep trench offshore and a line of volcanoes along the crest, like the Andes. The eastern arm, running inland above the desert, is crust squeezed up far from the trench, the way the Tian Shan rose in Central Asia.</p></article>
-    <article class="card" style="--c:#e0634f"><h3>South-west trench → the volcanic arc</h3><p class="n">Antarctic plate dives under the African plate</p><p>The far south-western islands are a curve of volcanic cones, like the Aleutians. The fjord islands between them and the mainland are the drowned southern end of the Alps, and their old cones are extinct. The nearest active volcano is about {{SAFE}} km from the sea road.</p></article>
-    <article class="card" style="--c:#f0a050"><h3>Collision zone → the channel islands and southern ranges</h3><p class="n">Australian and Antarctic plates push together · no volcanoes</p><p>The squeeze raises the two ranges of the southern island and the islands that line the main channel. Earthquakes happen here, so ports are built for them, but there are no eruptions.</p></article>
-    <article class="card" style="--c:#ff9a7a"><h3>Hotspot → the southern volcano</h3><p class="n">active cone {{HOT}} m · far side of the southern island</p><p>A plume of hot mantle, like the real Kerguelen hotspot, feeds a lone volcano on the southern island's far side. Its ash usually blows east with the westerlies, away from the channel.</p></article>
+    <article class="card" style="--c:#e0634f"><h3>South-west trench → the fjord islands and a hotspot chain</h3><p class="n">African plate dives under the southern block</p><p>The big fjord islands ride on the upper plate, with a short line of arc volcanoes along their inner side. Out on the sinking plate, a hotspot has built a chain of shield volcanoes: the active one at the south-west end, then older, lower, more worn islands toward the trench, where the oldest is being dragged under. The nearest active volcano is about {{SAFE}} km from the sea road.</p></article>
+    <article class="card" style="--c:#f0a050"><h3>Young rift → the channel, its islands and the strait</h3><p class="n">mainland and southern block pull apart · a few rift volcanoes</p><p>The channel islands are tilted blocks of crust, steep on the side facing the rift and sloping gently away. The rift is split into segments joined by transform faults, so earthquakes are common. The strait is a chain of pull-apart basins with a lifted, steep east shore, and the Great Lake fills a sag on the rift's flank, like Lake Victoria.</p></article>
+    <article class="card" style="--c:#ff9a7a"><h3>Hotspot → the southern volcano</h3><p class="n">active cone {{HOT}} m · far side of the southern island</p><p>A plume of hot mantle feeds a volcano on the southern island's far side. As the southern block drifts south, it carries older, extinct cones away from the plume, so a trail of worn hills and drowned seamounts runs south-south-east from it. Its ash usually blows east with the westerlies, away from the channel.</p></article>
   </div>
 </div></section>
 

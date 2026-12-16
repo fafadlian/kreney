@@ -34,7 +34,7 @@ DOMAINS = {
     "point_type": ("Kind of named point", ["region", "gulf", "bay", "cape", "peninsula", "strait", "sea gate",
                                            "pass", "river mouth", "triple junction", "spring", "waterfall",
                                            "cave", "landmark", "other"]),
-    "tectonic_type": ("Kind of plate boundary", ["trench", "collision zone", "rift", "transform fault"]),
+    "tectonic_type": ("Kind of plate boundary", ["trench", "collision zone", "rift", "spreading ridge", "transform fault"]),
     "route_type": ("Kind of sea route", ["sea road", "shipping lane", "ferry route", "historic route"]),
     "territory_type": ("Kind of territory", ["national territory", "territorial claim", "dependency",
                                              "maritime zone"]),

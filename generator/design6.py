@@ -66,7 +66,7 @@ SECOND = K([
  (1760,1400),(1700,1362),(1620,1322),(1560,1292),(1492,1262),(1442,1202),(1400,1210),(1350,1250),(1310,1282),
  (1268,1268),(1248,1200),(1228,1140),(1200,1110),(1150,1080),(1100,1042),(1062,1002),
 ])
-# explicit islands: (px, py, length km, width km, bearing deg, peak m)
+# explicit islands: (px, py, length km, width km, bearing deg, peak m); the first nine are rift fault blocks
 ISLANDS = KI([
  (742,915, 190,110,110,1700),     # west gate island
  (848,895, 150, 90, 80, 900),
@@ -82,17 +82,67 @@ ISLANDS = KI([
  (980,1000, 340,135,130,1500),    # island B
  (1078,1196,600,200,115,2400),    # island C
 ])
-# curved volcanic arc on the African plate: islands and cones
-ARC_ISLANDS = KI([(585,970,260,72,235,0),(560,1060,120,58,200,0),(500,1055,110,52,210,0),(442,1105,200,72,235,0),
-                  (430,1176,130,60,220,0),(325,1165,280,210,200,0)])
-ARC_LINE = K([(640,925),(585,972),(530,1030),(470,1080),(420,1140),(330,1170),(260,1200)])
-ARC_VOLCANOES = KI([(500,1052,1700,24),(446,1100,2500,30),(430,1176,2000,26),(330,1150,2800,38)])
-OLD_CONES = KI([(585,962,1300,34),(560,1060,1100,26)])
+# ---------------------------------------------------------------------------------------------------- v7 plate story
+# Three plates.  The African plate (west and south-west ocean) is born at a spreading ridge to the south-west and moves
+# north-east, diving under the mainland (west-coast trench) and under the southern block (south-west trench).
+# The mainland and the southern block (Antarctic plate: southern island, south-west islands, far-south plateau)
+# are pulling apart along a young rift: the channel, with a third rift arm running north through the eastern strait
+# to the Inland Sea (like the Gulf of Aden, the Red Sea and the East African Rift meeting at Afar).
 
-TRENCH_WEST = K([(470,120),(462,300),(462,480),(470,660),(470,790),(535,915),(640,955)])
-TRENCH_SW = K([(640,955),(612,1030),(560,1110),(470,1190),(380,1262),(290,1310),(220,1340)])
+# hotspot chain on the African plate (it used to be drawn as a volcanic arc): the plate moves north-east over a
+# fixed hotspot, so the active shield is at the south-west end and the islands get older, lower and more worn
+# toward the trench.  (px, py, radius km, height m, status)
+HOT_CHAIN = [(325,1165, 70, 2800, "active"), (420,1178, 24, 800, "extinct"), (442,1108, 40, 1900, "extinct"),
+             (500,1058, 30, 1300, "extinct"), (560,1058, 24, 1000, "extinct"), (586,968, 20, 650, "extinct")]
+HOT_CHAIN = [k(p[:2]) + (p[2] * SC, p[3], p[4]) for p in HOT_CHAIN]
+HOT_SEAMOUNTS = KI([(612,930,2600,30), (372,1170,2200,26)])          # drowned: one at the trench, one between shields
+ARC_ISLANDS = []
+ARC_LINE = K([(325,1165),(420,1178),(442,1108),(500,1058),(560,1058),(586,968),(612,930)])   # the hotspot track
+# volcanic arc of the south-west trench, on the south-west islands (overriding plate), 200-280 km behind the trench
+ARC_VOLCANOES = KI([(828,1002,2300,28),(1002,988,1700,22),(1092,1176,2400,30)])
+OLD_CONES = []
+
+# trenches: arcs bowed toward the plate that sinks, meeting in a cusp at the western triple junction
+TRENCH_WEST = K([(482,100),(456,250),(441,400),(446,560),(470,700),(520,830),(596,918),(640,955)])
+TRENCH_SW = K([(640,955),(650,1030),(690,1090),(770,1150),(870,1200),(975,1250),(1085,1305),(1200,1345),(1290,1368)])
 JUNCTION = k((640,955))
-BELT_AXIS = K([(640,955),(720,955),(800,948),(960,946),(1150,945),(1300,975),(1500,992),(1700,960),(1900,880),(2100,830)])
+
+# the channel rift: spreading segments offset by transform faults (segments across the pull, transforms along it)
+RIFT = [K([(650,948),(830,940)]), K([(830,965),(1010,955)]), K([(1010,925),(1180,922)]), K([(1180,885),(1400,880)]),
+        K([(1400,922),(1630,915)]), K([(1630,950),(1810,945)]), K([(1810,895),(1960,885)]), K([(1960,862),(2140,850)])]
+RIFT_TRANSFORMS = [[RIFT[i][-1], RIFT[i + 1][0]] for i in range(len(RIFT) - 1)]
+RIFT_JUNCTION = k((1632,905))
+# third rift arm: pull-apart basins from the Inland Sea down the eastern strait to the rift junction
+# (fraction along the old strait path, length km, width km, sideways offset km)
+STRAIT_BASINS = [(0.07, 130, 58, 8), (0.26, 150, 32, -11), (0.46, 175, 70, 14), (0.67, 160, 38, -9), (0.87, 160, 55, 8)]
+STRAIT_NARROW = 13.0                      # km, the narrowest passage between basins
+RIFT_SHOULDER = (420, 900)               # uplift of the west and east flanks of the strait, m
+# rift volcanoes on small islands along the axis (px, py, height, radius km, status)
+RIFT_VOLCANOES = [(900,951, 900, 12, "dormant"), (1395,902, 1300, 16, "active"), (1640,925, 1100, 14, "active")]
+# fault blocks: the channel islands are tilted blocks of crust, steep on the side facing the rift axis
+BLOCK_SLIVERS = [(905,905, 55, 18, 300), (1185,905, 60, 22, 400), (1500,948, 45, 16, 250), (1725,925, 40, 14, 200),
+                 (1290,945, 35, 14, 200), (775,960, 30, 12, 150)]
+BLOCK_SLIVERS = [k(p[:2]) + (p[2] * SC, p[3] * SC, p[4]) for p in BLOCK_SLIVERS]
+
+# the southern hotspot's trail: the southern block drifts south away from the mainland, carrying older cones south
+HOTSPOT_TRAIL = KI([(1666,1316,1500,26),(1690,1376,700,22)])
+TRAIL_SEAMOUNTS = KI([(1712,1446,2300,26),(1738,1520,1900,24),(1770,1600,1500,22)])
+
+# spreading ridges in the open ocean (lon, lat), with the transform steps between them
+def _stair(start, seg_brg, seg_len, tf_brg, tf_len, n):
+    import math as _m
+    pts, x, y, out = [], start[0], start[1], []
+    for i in range(n):
+        a = (x, y); x += tf_len * _m.sin(_m.radians(tf_brg)) * (0.7 + 0.6 * ((i * 37) % 10) / 10); y += tf_len * _m.cos(_m.radians(tf_brg)) * (0.7 + 0.6 * ((i * 37) % 10) / 10)
+        out.append(("transform", [a, (x, y)]))
+        a = (x, y); L = seg_len * (0.6 + 0.8 * ((i * 53) % 10) / 10)
+        x += L * _m.sin(_m.radians(seg_brg)); y += L * _m.cos(_m.radians(seg_brg))
+        out.append(("ridge", [a, (x, y)]))
+    return out
+SW_RIDGE = _stair(k((1290,1368)), 300, 170, 230, 210, 9)     # African-Antarctic ridge, from the end of the south-west trench
+EAST_RIDGE = _stair(RIFT[-1][-1], 85, 160, 180, 60, 3)        # the rift opens into an ocean ridge to the east
+
+BELT_AXIS = K([(640,955),(720,955),(800,948),(960,946),(1150,945),(1300,975),(1500,992),(1700,960),(1900,880),(2100,830)])   # channel centreline (old fold-belt axis, unused)
 BELT_RIDGES = []
 
 # mountains -------------------------------------------------------------------------------------------
@@ -117,17 +167,19 @@ BASIN = K([(720,660),(800,655),(900,668),(990,695),(1030,740),(1000,795),(930,77
 BASIN_LOW = k((880,720))
 
 # chain toward Antarctica (lon, lat, length km, width km, bearing, peak m, volcano?)
-SOUTH_CHAIN = [
- (86.3,-48.9,100,46,160,900,False),
- (87.0,-50.8,90,40,150,800,False),
- (87.9,-52.7,110,50,165,1100,False),
- (88.4,-54.6,70,36,150,700,False),
- (88.0,-56.5,80,36,160,800,False),
- (87.6,-58.4,52,46,0,2700,True),
- (86.9,-60.4,66,30,165,800,False),
- (86.0,-62.4,56,26,165,700,False),
- (85.2,-64.6,70,32,120,900,False),
+SOUTH_CHAIN = [            # an oceanic plateau (like Kerguelen): uneven islands, shoals, one active volcano
+ (86.0,-48.6,161,84,150,1430,False),
+ (86.9,-49.7,40,26,120,585,False),
+ (87.6,-51.7,109,62,168,1170,False),
+ (88.6,-53.0,34,24,140,494,False),
+ (88.1,-55.2,71,53,158,910,False),
+ (87.3,-56.1,28,19,100,416,False),
+ (87.8,-58.3,52,46,0,2700,True),
+ (86.6,-60.9,53,31,176,780,False),
+ (85.0,-63.0,94,41,128,1040,False),
+ (85.2,-64.6,72,36,120,950,False),
 ]
+PLATEAU_WIDTH = [190, 230, 260, 210, 240, 200, 260, 220, 180, 150]
 TERRITORY = (80.0, 92.0)
 
 COAST_ISLES = []

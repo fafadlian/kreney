@@ -158,10 +158,19 @@ def smooth(pts, n=2):
     return pts
 plate_feats = [
     (LineString(smooth(D.TRENCH_WEST)), {"kind": "trench", "name": "West-coast trench", "note": "African plate dives east under the mainland (Australian plate)"}),
-    (LineString(smooth(D.TRENCH_SW)), {"kind": "trench", "name": "South-west trench", "note": "Antarctic plate dives under the African plate"}),
-    (LineString(smooth(D.BELT_AXIS, 3)), {"kind": "collision zone", "name": "Channel collision zone", "note": "Australian and Antarctic plates push together; earthquakes, no volcanoes"}),
-    (Point(*D.JUNCTION), {"kind": "triple junction", "name": "Triple junction", "note": "African, Australian and Antarctic plates meet"}),
+    (LineString(smooth(D.TRENCH_SW)), {"kind": "trench", "name": "South-west trench", "note": "African plate dives south-east under the southern block (Antarctic plate)"}),
+    (Point(*D.JUNCTION), {"kind": "triple junction", "name": "Western triple junction", "note": "Trench-trench-rift junction: African, Australian and Antarctic plates meet"}),
+    (Point(*D.RIFT_JUNCTION), {"kind": "triple junction", "name": "Rift junction", "note": "The channel rift meets its northern arm, the strait"}),
 ]
+for i, sg in enumerate(D.RIFT):
+    plate_feats.append((LineString(sg), {"kind": "rift", "name": f"Channel rift segment {i + 1}", "note": "Mainland and southern block pull apart"}))
+for i, tf in enumerate(D.RIFT_TRANSFORMS):
+    plate_feats.append((LineString(tf), {"kind": "transform fault", "name": f"Channel transform {i + 1}", "note": "Offsets the rift segments; earthquakes"}))
+plate_feats.append((LineString(D.STRAIT[:, :2] if hasattr(D.STRAIT, "shape") else [p[:2] for p in D.STRAIT]), {"kind": "rift", "name": "Strait rift arm", "note": "Northern rift arm: pull-apart basins from the channel to the Inland Sea"}))
+for nm, stair in (("African-Antarctic ridge", D.SW_RIDGE), ("Eastern ridge", D.EAST_RIDGE)):
+    for i, (kind, ln) in enumerate(stair):
+        plate_feats.append((LineString(ln), {"kind": "spreading ridge" if kind == "ridge" else "transform fault",
+                                            "name": f"{nm} {'segment' if kind == 'ridge' else 'transform'} {i // 2 + 1}", "note": "Ocean floor is made here"}))
 n_pl = write_geojson("plate_boundaries", plate_feats, "Plate boundaries as designed for Kreney.")
 
 route = O["route"]
@@ -183,6 +192,12 @@ for v in L["spv"]:
         feat_feats.append((Point(*v), {"kind": "active volcano", "name": "Alps volcano"}))
 for v in L["arcs"]:
     feat_feats.append((Point(*v), {"kind": "active volcano", "name": "Arc volcano"}))
+for (hx, hy, hr, hh, st) in D.HOT_CHAIN:
+    feat_feats.append((Point(hx, hy), {"kind": ("active" if st == "active" else "extinct") + " volcano", "name": "Hotspot-chain volcano"}))
+for (vx, vy, vh, vr, st) in D.RIFT_VOLCANOES:
+    feat_feats.append((Point(*D.k((vx, vy))), {"kind": ("active" if st == "active" else "dormant") + " volcano", "name": "Rift volcano"}))
+for v in D.HOTSPOT_TRAIL:
+    feat_feats.append((Point(v[0], v[1]), {"kind": "extinct volcano", "name": "Hotspot-trail volcano"}))
 feat_feats.append((Point(*L["hotspot"]), {"kind": "active volcano", "name": "Hotspot volcano", "elevation_m": O["stats"]["hotspot"]}))
 vi = [i for i, c in enumerate(D.SOUTH_CHAIN) if c[6]][0]
 feat_feats.append((Point(*O["labels"]["chain"][vi]), {"kind": "active volcano", "name": "Plateau-island volcano"}))

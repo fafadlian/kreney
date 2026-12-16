@@ -254,6 +254,8 @@ json.dump({"rivers": river_main, "rivers_over": river_over, "stats": stats, "lab
            "grat_main": grat(range(-48, -21, 2), range(44, 92, 4), (36, 98), (-52, -18)),
            "grat_over": grat(range(-70, -19, 5), range(40, 110, 10), (30, 115), (-75, -18)),
            "trench_w": D.TRENCH_WEST, "trench_sw": D.TRENCH_SW, "axis": D.BELT_AXIS, "junction": D.JUNCTION,
+           "rift": D.RIFT, "rift_tf": D.RIFT_TRANSFORMS, "rift_junction": D.RIFT_JUNCTION,
+           "hot_chain": [list(h[:2]) for h in D.HOT_CHAIN], "rift_volc": [list(D.k(v[:2])) for v in D.RIFT_VOLCANOES if v[4] == "active"],
            "ext_main": D.EXT_MAIN, "ext_over": D.EXT_OVER,
            "territory": [[fwd(lo, la) for la in np.arange(-66.0, -80.1, -0.5)] for lo in D.TERRITORY]},
           open("overlay6.json", "w"), separators=(",", ":"))
