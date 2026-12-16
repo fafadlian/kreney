@@ -234,8 +234,8 @@ def main():
     recs = []
     for i, r in lakes.iterrows():
         g = r.geometry
-        nm = "Great Lake" if "Great Lake" in (r["name"] or "") else ""
-        p = base(nm, "agreed" if nm else None, note="Sketch feature 4." if nm else None)
+        gl = "Great Lake" in (r["name"] or "")
+        p = base(notes="One of the Great Lakes (sketch feature 4)." if gl else None)
         se = E_main.median_in(g)
         p.update(kid=kid("LAK", i + 1), feature_type=r.kind, surface_elev_m=round(se) if se is not None else None,
                  area_km2=r.a, **label(g))
@@ -506,12 +506,13 @@ def main():
 
     # ------------------------------------------------------------------ named points
     recs = []
-    sketch_type = {1: "gulf", 5: "region", 7: "region", 8: "region"}
+    sketch_type = {1: "gulf", 4: "region", 5: "region", 7: "region", 8: "region"}
     for _, r in feats[feats.kind == "sketch feature"].sort_values("number").iterrows():
         n = int(r.number)
         if n not in sketch_type:
             continue  # 2, 3, 4 and 6 are drawn as areas
-        p = base(r["name"], "agreed", note=f"Sketch feature {n}.", source="sketch")
+        nm_, st_ = (("Great Lakes", "working") if n == 4 else (r["name"], "agreed"))
+        p = base(nm_, st_, note=f"Sketch feature {n}." + (" The lake system as a whole; each lake has its own entry in lakes." if n == 4 else ""), source="sketch")
         p.update(feature_type=sketch_type[n], sketch_number=n)
         recs.append((r.geometry, p))
     sr = gpd.read_file(VEC / "sea_road.geojson")

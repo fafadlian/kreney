@@ -2,7 +2,7 @@
 
 Everything needed to keep building Kreney: the map as real geographic data, the scripts that generate it, and the current atlas page. The agreed facts live in the separate **Kreney world bible** document; this kit is the geography behind it.
 
-Version: 16 December 2026 (terrain v7: the rift plate story, see below).
+Version: 16 December 2026 (terrain v7.1: the rift plate story, the Great Lakes and natural coasts, see below).
 
 ## What is inside
 
@@ -32,7 +32,7 @@ atlas/                        the atlas web page and its images, as on the Krene
 
 ## Plate story (v7)
 
-The African plate is born at a spreading ridge in the south-west ocean and moves north-east. It dives under the mainland at the west-coast trench (which built the volcanic Northern Kreneyan Alps) and under the southern block at the south-west trench (arc volcanoes on the fjord islands). A hotspot on the African plate has left a chain of shield volcanoes, active at the south-west end and older toward the trench. The mainland and the southern block (southern island, south-west islands, far-south plateau) are pulling apart along a young rift: the channel, split into segments by transform faults and dotted with tilted fault-block islands and a few rift volcanoes. A third rift arm runs north up the strait to the Inland Sea as a chain of pull-apart basins, with a lifted east shore. The Great Lake fills a sag on the rift's flank. The southern hotspot has a trail of older cones running south-south-east, and the far-south islands sit on an oceanic plateau like Kerguelen.
+The African plate is born at a spreading ridge in the south-west ocean and moves north-east. It dives under the mainland at the west-coast trench (which built the volcanic Northern Kreneyan Alps) and under the southern block at the south-west trench (arc volcanoes on the fjord islands). A hotspot on the African plate has left a chain of shield volcanoes, active at the south-west end and older toward the trench. The mainland and the southern block (southern island, south-west islands, far-south plateau) are pulling apart along a young rift: the channel, split into segments by transform faults and dotted with tilted fault-block islands and a few rift volcanoes. A third rift arm runs north up the strait to the Inland Sea as a chain of pull-apart basins, with a lifted east shore. The Great Lakes, five lakes at stepped levels joined by straits and rivers, fill sags on the rift's western flank and drain over a falls into the lowest lake and on to the sea. Coastal islands each have a cause: forearc islands off the west coast, drowned ridges, and reef and barrier islands in the tropical north. The southern hotspot has a trail of older cones running south-south-east, and the far-south islands sit on an oceanic plateau like Kerguelen.
 
 ## The GIS (start here for new work)
 

@@ -119,13 +119,17 @@ n_land = write_geojson("land", land_feats, "Kreney land polygons (coastline). pa
 
 lab, nl = ndimage.label(lake3)
 lake_feats = []
-gl_id = lab[int((ym1 - D.k((1468, 720))[1]) / 3), int((D.k((1468, 720))[0] - xm0) / 3)]
+gl_ids = set()
+for _poly, _o, _nm in D.LAKES:
+    _rp = Polygon(_poly).buffer(-2).representative_point() if Polygon(_poly).buffer(-2).area > 0 else Polygon(_poly).representative_point()
+    gl_ids.add(lab[int((ym1 - _rp.y) / 3), int((_rp.x - xm0) / 3)])
+gl_ids.discard(0)
 for i in range(1, nl + 1):
     m = lab == i
     wet = float(P3[m].mean())
     for pg in polys_from_mask(m, EXT3, 3.0, 20.0, 1.0):
         kind = "salt lake" if wet < 300 else "freshwater lake"
-        nm = "Great Lake (working name)" if i == gl_id else ""
+        nm = "Great Lakes (working name)" if i in gl_ids else ""
         lake_feats.append((pg, {"kind": kind, "name": nm, "area_km2": round(pg.area, -1)}))
 n_lake = write_geojson("lakes", lake_feats, "Lakes. kind = freshwater lake / salt lake.")
 

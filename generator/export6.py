@@ -198,8 +198,13 @@ for rv in HM["rivers"]:
         if best is None or sc > best[0]:
             best = (sc, rv)
 mouth = best[1]["p"][-1]
-_lk = M["lake"]; _ll, _ln = ndimage.label(_lk); _lid = _ll[rc(*D.k((1468, 720)))]
-great_lake = round(float((_ll == _lid).sum()) * CS * CS, -3) if _lid else 0
+_lk = M["lake"]; _ll, _ln = ndimage.label(_lk)
+_ids = set()
+for _poly, _o, _nm in D.LAKES:
+    _rp = Polygon(_poly).representative_point()
+    _ids.add(_ll[rc(_rp.x, _rp.y)])
+_ids.discard(0)
+great_lake = round(float(np.isin(_ll, list(_ids)).sum()) * CS * CS, -3) if _ids else 0
 _A = np.load("stageA_main.npz"); inland_sea = float(((~landM) & (_A["d_is"] < 50) & (np.linspace(ym1, ym0, landM.shape[0])[:, None] > 300)).sum()) * RM * RM
 stats = {
     "land": round(total, -3), "core": round(float(landF.sum()) * CS * CS, -3), "far_south": round(far_south, -3),

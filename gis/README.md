@@ -14,19 +14,19 @@ What's in this folder:
 | `build_gis.py` | The one-time seed from the terrain generator. Not part of everyday work. |
 | `gpkg_io.py` | Shared code that creates layers and database rules. |
 
-## What's in the database (seeded 16 Dec 2026 from terrain v7, the rift version)
+## What's in the database (seeded 16 Dec 2026 from terrain v7.1: the rift, the Great Lakes and the new islands)
 
 | Layer | Features | Notes |
 | --- | --- | --- |
-| `land_masses` | 102 | The continent, the southern island and every other island and islet, each with its area and highest point. |
-| `lakes` | 118 | Freshwater and salt lakes. The Great Lake is `LAK-0001`. |
-| `rivers` | 277 | One feature per river, source to mouth, rebuilt from the drainage model. Each has flow, catchment, Strahler order and what it flows into. `RIV-0001` is the largest by flow. |
-| `drainage_basins` | 197 | Catchments of every river system that ends at the sea or inland, linked to their main river. |
-| `peaks` | 130 | Every summit with at least 500 m prominence, including 21 volcanoes (active, dormant and extinct). `PEK-0001` is the 5,274 m highest point. |
+| `land_masses` | 125 | The continent, the southern island and every other island and islet, each with its area and highest point. |
+| `lakes` | 127 | Freshwater and salt lakes. The five Great Lakes (about 102,000 km² together) are noted as such; `LAK-0001` is the largest. |
+| `rivers` | 312 | One feature per river, source to mouth, rebuilt from the drainage model. Each has flow, catchment, Strahler order and what it flows into. `RIV-0001` is the largest by flow. |
+| `drainage_basins` | 208 | Catchments of every river system that ends at the sea or inland, linked to their main river. |
+| `peaks` | 133 | Every summit with at least 500 m prominence, including 21 volcanoes (active, dormant and extinct). `PEK-0001` is the 5,274 m highest point. |
 | `mountain_ranges` | 11 | Northern Kreneyan Alps (with its eastern arm as a sub-range), the hill country, the southern island's two ranges and the north-east range. |
 | `landform_regions` | 1 | Desert basin. |
 | `marine_regions` | 2 | Inland Sea, and the strait (the rift's northern arm) joining it to the channel. |
-| `named_points` | 9 | North Gulf, Cradle lands, Breadbasket plains, Tropical north-east, West and East gates, the two triple junctions, the cradle river mouth. |
+| `named_points` | 10 | North Gulf, the Great Lakes, Cradle lands, Breadbasket plains, Tropical north-east, West and East gates, the two triple junctions, the cradle river mouth. |
 | `tectonic_lines`, `sea_routes`, `territories` | 42, 1, 1 | Trenches, rift segments, transform faults and ocean ridges; the sea road; the Antarctic claim. |
 | `provinces`, `settlements`, `roads`, `railways`, `ferries` | 0 | Empty and ready, with their fields defined. |
 | `analysis_regions` | 8 | The draft population regions. They aren't provinces. |
