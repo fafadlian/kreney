@@ -173,14 +173,48 @@ LAKE_ISLES = [k((1312,660)) + (40, 16, 120), k((1268,636)) + (16, 7, 70), k((137
 # new coastal islands with a geological reason each: (px, py, length km, width km, bearing, peak m, kind)
 NEW_ISLANDS = [
  (512,560, 170, 50, 172, 900, "forearc"), (520,405, 70, 22, 168, 450, "forearc"), (535,690, 55, 20, 155, 350, "forearc"),
- (700,150, 60, 18, 75, 300, "drowned ridge"), (765,160, 25, 10, 60, 150, "drowned ridge"),
- (900,300, 40, 15, 30, 220, "drowned ridge"), (1020,410, 30, 12, 150, 150, "drowned ridge"),
- (1180,168, 70, 7, 80, 25, "barrier"), (1265,160, 45, 6, 85, 20, "barrier"),
- (1580,130, 40, 16, 20, 250, "reef"), (1610,200, 22, 12, 0, 120, "reef"),
- (1745,420, 90, 22, 160, 600, "drowned ridge"), (1790,560, 35, 12, 165, 250, "drowned ridge"),
- (1480,1290, 50, 18, 100, 300, "drowned ridge"),
+  (900,300, 40, 15, 30, 220, "drowned ridge"), (1020,410, 30, 12, 150, 150, "drowned ridge"),
+ (1580,130, 40, 16, 20, 250, "reef"),
+  (1480,1290, 50, 18, 100, 300, "drowned ridge"),
 ]
 NEW_ISLANDS = [k(p[:2]) + (p[2] * SC, p[3] * SC, p[4], p[5], p[6]) for p in NEW_ISLANDS]
+
+# ---- v7.4: Kreney is an archipelago continent.  Big and medium islands stand on the drowned edges of the
+# continental crust (the wide shelves of the passive north, east and south margins), like Tasmania or Sri Lanka:
+# blocks of the same crust cut off by shallow straits when the sea rose.  Each has a crooked outline and a low
+# backbone of hills.  (px, py, length km, width km, bearing, backbone m, kind)
+BIG_ISLANDS = [
+ (1110,150, 400,140,  80, 1500, "shelf"),        # North island, across a shallow strait from the north coast
+ (1305,135, 150, 55,  95,  700, "shelf"),
+ (720,128,  220, 70,  72, 1100, "shelf"),        # off the north-west lobe
+ (1650,225, 230, 90, 150, 1200, "shelf"),        # off the tropical north-east
+ (1800,470, 380,105, 165, 1600, "shelf"),        # East island, on the eastern shelf
+ (1830,650, 130, 45, 170,  600, "shelf"),
+ (1545,1362,300,110, 105, 1300, "shelf"),        # south of the southern island
+ (1265,1330,140, 50, 120,  700, "shelf"),
+ (2010,1010,170, 60, 150,  900, "shelf"),        # off the southern island's east coast
+]
+BIG_ISLANDS = [k(p[:2]) + (p[2], p[3], p[4], p[5], p[6]) for p in BIG_ISLANDS]
+# coasts are drowned unevenly: low ground near the sea floods into sounds and bays, high ground stays as capes and
+# islands (the look of a continent with its ice removed).  amplitude m, noise wavelength km, reach inland km
+DROWN = (700.0, 130.0, 140.0)
+# sketch shapes the drowning must not break up: the tropical north-east peninsula (8).  (px, py, radius km)
+DROWN_SPARE = [k(p) + (75.0,) for p in [(1480,122),(1520,105),(1505,148),(1472,178),(1450,215),(1440,262),(1420,190)]]
+# sounds: long drowned valleys and fault troughs cutting deep into the coasts (spine from the sea inward:
+# px, py, width right km, width left km)
+SOUNDS = [
+ [(660,190, 9, 9), (662,222, 8, 7), (664,252, 6, 6), (668,280, 3, 3)],                         # north-west lobe, between blocks
+ [(1098,706, 9, 8), (1104,682, 8, 9), (1100,658, 6, 6), (1108,638, 3, 3)],                      # south coast, west of the lakes
+ [(1220,256, 10, 9), (1224,280, 9, 8), (1220,302, 6, 6), (1224,320, 3, 3)],                     # north coast
+ [(1330,1008, 11, 10), (1336,1036, 9, 10), (1344,1062, 7, 6), (1346,1088, 3, 3)],               # southern island, north coast
+ [(1700,978, 10, 10), (1696,1004, 8, 9), (1690,1032, 6, 6), (1692,1062, 3, 3)],
+ [(1528,1282, 10, 11), (1522,1256, 9, 8), (1524,1230, 6, 6), (1520,1206, 3, 3)],               # southern island, south coast
+ [(1918,1182, 10, 10), (1896,1186, 9, 9), (1872,1182, 6, 6), (1846,1190, 3, 3)],               # southern island, east coast
+]
+SOUND_POLYS, SOUND_SPINES = [], []
+for i, sd_ in enumerate(SOUNDS):
+    q_, s_ = ribbon(sd_, caps=(False, True), wob=0.35, seed=60 + i, scale=35.0, wob_km=2.0)
+    SOUND_POLYS += q_; SOUND_SPINES.append(s_)
 
 SECOND = K([
  (1050,965),(1100,952),(1150,962),(1220,982),(1300,1000),(1360,1020),(1420,1035),(1480,1040),(1540,1030),(1600,1010),

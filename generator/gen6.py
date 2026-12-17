@@ -210,7 +210,26 @@ for i, (vx, vy, vh, vr, st) in enumerate(D.RIFT_VOLCANOES):
     vx, vy = D.k((vx, vy))
     shield_polys.append(ell_poly(vx, vy, 1.5 * vr, 1.3 * vr, 50 * i, seed=80 + i))
 hot_m = raster(shield_polys[:len(D.HOT_CHAIN)], smooth=False)
-coast_isles = raster([ell_poly(*c[:5], seed=40 + i) for i, c in enumerate(D.ISLANDS[9:])] + [b[0] for b in block_shapes] + shield_polys, smooth=False)
+def crooked_poly(cx, cy, L, W, brg, seed):
+    """A crooked island outline: an elongated core with lobes, capes and bays at several scales, slightly bent."""
+    r = np.random.default_rng(seed); t = math.radians(brg)
+    ux, uy = math.sin(t), math.cos(t); vx, vy = -uy, ux
+    amp = r.uniform(-1, 1, 12); ph = r.uniform(0, 2 * math.pi, 12)
+    caps = [(r.uniform(0, 2 * math.pi), r.uniform(0.25, 0.55), r.uniform(0.12, 0.22)) for _ in range(r.integers(2, 5))]
+    bend = r.uniform(-0.25, 0.25); pts = []
+    for i in range(240):
+        a = 2 * math.pi * i / 240
+        m = 1 + sum(0.42 * amp[j] / (j + 1) ** 0.85 * math.sin((j + 2) * a + ph[j]) for j in range(12))
+        for (ca, ch, cw) in caps:                       # a few long capes and peninsulas
+            d_ = math.atan2(math.sin(a - ca), math.cos(a - ca))
+            m += ch * math.exp(-(d_ / cw) ** 2)
+        m = max(m, 0.25)
+        u = L / 2 * math.cos(a) * m; v = W / 2 * math.sin(a) * m
+        v += bend * W * (u / (L / 2)) ** 2
+        pts.append((cx + u * ux + v * vx, cy + u * uy + v * vy))
+    return pts
+big_polys = [crooked_poly(c[0], c[1], c[2], c[3], c[4], 900 + i) for i, c in enumerate(getattr(D, "BIG_ISLANDS", []))]
+coast_isles = raster([ell_poly(*c[:5], seed=40 + i) for i, c in enumerate(D.ISLANDS[9:])] + [b[0] for b in block_shapes] + shield_polys + big_polys, smooth=False)
 # natural islands: an elongated core broken up by noise, so no two look alike and none is an oval
 _n1 = fbm(P[12], X, Y, 22, 4, offset=3.3); _n2 = fbm(P[13], X, Y, 7, 3, offset=1.1)
 nat_isles = np.zeros_like(main); nat_relief = np.zeros_like(X)
@@ -251,8 +270,8 @@ wx = (75 * fbm(P[0], X, Y, 520, 3) + 26 * fbm(P[0], X, Y, 140, 3, offset=7.7)) *
 wy = (75 * fbm(P[1], X, Y, 520, 3, offset=3.3) + 26 * fbm(P[1], X, Y, 140, 3, offset=1.9)) * protect
 Xw, Yw = X + wx, Y + wy
 ctype = np.clip(0.55 + 1.3 * fbm(P[11], X, Y, 420, 2, offset=2.9), 0.12, 1.35)          # indented here, smooth beach coast there
-cwx = (38 * fbm(P[12], X, Y, 60, 3, offset=8.1) + 10 * fbm(P[12], X, Y, 17, 3, offset=4.4)) * ctype * np.maximum(protect, cprot) * hprot
-cwy = (38 * fbm(P[13], X, Y, 60, 3, offset=2.6) + 10 * fbm(P[13], X, Y, 17, 3, offset=9.2)) * ctype * np.maximum(protect, cprot) * hprot
+cwx = (55 * fbm(P[12], X, Y, 150, 3, offset=3.4) + 38 * fbm(P[12], X, Y, 60, 3, offset=8.1) + 10 * fbm(P[12], X, Y, 17, 3, offset=4.4)) * ctype * np.maximum(protect, cprot) * hprot
+cwy = (55 * fbm(P[13], X, Y, 150, 3, offset=7.7) + 38 * fbm(P[13], X, Y, 60, 3, offset=2.6) + 10 * fbm(P[13], X, Y, 17, 3, offset=9.2)) * ctype * np.maximum(protect, cprot) * hprot
 sdw = ndimage.map_coordinates(sd, [(y1 - Yw - cwy) / RES - 0.5, (Xw + cwx - x0) / RES - 0.5], order=1, mode="nearest").astype(np.float32)
 crust = 390 * np.tanh(sdw / 115)
 deep = -(380 + 2700 * (1 - np.exp(-np.clip(-sdw - 120, 0, None) / 260)))
@@ -274,7 +293,12 @@ for ch in D.NW_BLOCKS:                                  # tilted basement blocks
     along = np.clip(np.minimum(u_, L_ - u_) / (0.3 * L_), 0, 1) ** 0.7
     across = np.where(v_ < 0, np.exp(-(np.clip(-v_, 0, None) / (0.16 * W_)) ** 2), np.clip(1 - v_ / W_, 0, 1) ** 1.3)
     blocks = np.maximum(blocks, h_ * along * across * (0.6 + 0.5 * ridged(P[6], Xw, Yw, 18, 4)))
-hills = np.maximum.reduce([ridge_env(D.EAST_HILLS), ridge_env(D.SOUTH_RANGE), ridge_env(D.SOUTH_RANGE_B), ridge_env(D.NE_RANGE), old_arm, blocks] + [ridge_env(c) for c in D.NORTH_HILLS[1:] + D.INTERIOR_HILLS + D.SOUTH_SPURS])
+big_backbones = []
+for (cx, cy, L, W, b, h, kd) in getattr(D, "BIG_ISLANDS", []):   # a low backbone of hills along each big island
+    t = math.radians(b); ux, uy = math.sin(t), math.cos(t)
+    big_backbones.append([(cx - 0.36 * L * ux, cy - 0.36 * L * uy, h * 0.6, W * 0.22), (cx, cy, h, W * 0.3),
+                          (cx + 0.36 * L * ux, cy + 0.36 * L * uy, h * 0.7, W * 0.22)])
+hills = np.maximum.reduce([ridge_env(c) for c in big_backbones] + [ridge_env(D.EAST_HILLS), ridge_env(D.SOUTH_RANGE), ridge_env(D.SOUTH_RANGE_B), ridge_env(D.NE_RANGE), old_arm, blocks] + [ridge_env(c) for c in D.NORTH_HILLS[1:] + D.INTERIOR_HILLS + D.SOUTH_SPURS])
 hills = hills * (0.35 + 0.8 * ridged(P[3], Xw, Yw, 70, 5))
 
 # fold belt in (s, n) coordinates along its curved axis
@@ -417,6 +441,30 @@ H = np.where(sdw > 0, crust + tilt * np.clip(sdw / 60, 0, 1), zsea) + belt_floor
     + relief + macro + detail * (70 + 0.25 * np.clip(relief, 0, 2000)) + coastn \
     + 40 * fbm(P[4], Xw * 1.3, Yw * 1.3, 44, octaves_for(44 / 2 ** 2) if RES > 1.5 else 3, gain=0.5) * np.exp(-(sdw / 70) ** 2)
 H = H.astype(np.float32)
+# drowned coasts: near the sea, low ground floods into sounds and bays and high ground stays as capes and islands;
+# on the shelf, the highest swells break the surface as offshore islets.  the strait sea and the lakes are left alone.
+_dA, _dWl, _dR = getattr(D, "DROWN", (0.0, 75.0, 70.0))
+if _dA > 0:
+    _sp_d = np.clip((_dsp - 70) / 80, 0, 1)                                  # not along the strait sea
+    _lk_d = np.clip((d_lk - 25) / 40, 0, 1)                                  # nor round the lakes
+    _keep = _sp_d * _lk_d * hprot * np.clip((d_is - 40) / 60, 0, 1)        # and the Inland Sea keeps its shores
+    for (sx_, sy_, sr_) in getattr(D, "DROWN_SPARE", []):
+        _keep = _keep * (1 - np.exp(-((X - sx_) ** 2 + (Y - sy_) ** 2) / (2 * (sr_ / 1.6) ** 2)))
+    _keep = np.clip(_keep, 0, 1)
+    _n = 0.12 + fbm(P[2], Xw, Yw, _dWl, 4, offset=9.9) + 0.45 * fbm(P[3], Xw, Yw, _dWl * 0.35, 2, offset=4.2)
+    _low = np.clip((1300 - H) / 800, 0, 1)
+    _band = np.exp(-(np.clip(sdw, 0, None) / _dR) ** 2) * (sdw > -5)
+    H = H - _dA * np.clip(_n + 0.05, 0, None) * _band * _low * _keep
+    _shelf = (H < 0) & (H > -260) & (sdw < 0)
+    _rise = 650 * np.clip(_n - 0.36, 0, None) * np.exp(-(np.clip(-sdw, 0, None) / 80) ** 2) * _keep
+    H = np.where(_shelf, H + _rise, H)
+    log("drowned coasts")
+if getattr(D, "SOUND_POLYS", None):                       # sounds: drowned valleys reaching deep inland
+    _sm = raster(D.SOUND_POLYS, smooth=False)
+    _s_in = ndimage.map_coordinates((ndimage.distance_transform_edt(_sm) - ndimage.distance_transform_edt(~_sm)).astype(np.float32) * RES,
+                                    [(y1 - Yw) / RES - 0.5, (Xw - x0) / RES - 0.5], order=1, mode="nearest")
+    _s_in = _s_in + 2.5 * fbm(P[16], Xw, Yw, 10, 3, offset=3.9)
+    H = np.where(_s_in > 0, np.minimum(H, -8 - 220 * np.tanh(_s_in / 7)), H)
 # the natural islands are stamped in place (unwarped), with a shallow skirt around them
 nat_d = ndimage.distance_transform_edt(~nat_isles).astype(np.float32) * RES
 H = np.where(nat_isles, np.maximum(H, 4 + nat_relief * (0.55 + 0.6 * ridged(P[6], Xw, Yw, 25, 4))),

@@ -1,27 +1,27 @@
 {
- "land": 4152000.0,
- "core": 4094000.0,
+ "land": 4060000.0,
+ "core": 3974000.0,
  "far_south": 16000.0,
  "parts": {
-  "main": 2548000.0,
-  "second": 1147000.0,
-  "chain": 399000.0
+  "main": 2440000.0,
+  "second": 976000.0,
+  "chain": 559000.0
  },
- "inland_sea": 143000.0,
- "desert": 39000.0,
- "breadbasket": 156000.0,
+ "inland_sea": 140000.0,
+ "desert": 22000.0,
+ "breadbasket": 147000.0,
  "peak": 5270.0,
- "hotspot": 3850.0,
+ "hotspot": 3840.0,
  "arc_max": 5270.0,
- "safe": 220.0,
+ "safe": 230.0,
  "gap": 200.0,
- "density": 72,
+ "density": 74,
  "peak50": 120.0,
  "dens_bins": [
-  14.1,
-  17.2,
+  13.4,
+  16.0,
   66.0,
-  2.8,
+  4.6,
   0.0,
   0.0
  ],
@@ -30,15 +30,15 @@
   "East gate": 160.0
  },
  "territory": 710000.0,
- "span_main_ns": 2980.0,
+ "span_main_ns": 3020.0,
  "deep": 6100.0,
  "lat_span": [
-  -22.8,
+  -22.4,
   -64.6
  ],
- "lake": 53000.0,
- "span_we": 3760.0,
- "span_ns": 4730.0,
+ "lake": 57000.0,
+ "span_we": 3770.0,
+ "span_ns": 4770.0,
  "dist": {
   "Cape Town": 4400.0,
   "Perth": 4500.0,
