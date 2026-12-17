@@ -142,8 +142,13 @@ lab, n = ndimage.label(lake); idx_ = range(1, n + 1)
 sz = ndimage.sum(lake, lab, idx_); hi = ndimage.maximum(e3, lab, idx_)
 _cx = np.array(ndimage.mean(X3, lab, idx_)); _cy = np.array(ndimage.mean(Y3, lab, idx_))
 _glac = (np.array(hi) > 900) & (sz * CS * CS >= 300) & (_cx < -900) & (_cy < 250)     # glacial lakes: only the cool south end of the range
-kp = np.zeros(n + 1, bool); kp[1:] = (sz * CS * CS >= 2500) | _glac; lake = kp[lab]
-lake |= bas3 & l3 & ~ice3 & (filled - Hh > 12) & (Pmm < 300)          # the salt lake at the basin floor
+_big = np.where((_cx < -500) & (_cy > 300), 3700, 2500)                                # v7.6: fewer lakes in the north-west lobe
+kp = np.zeros(n + 1, bool); kp[1:] = (sz * CS * CS >= _big) | _glac; lake = kp[lab]
+_pl = bas3 & l3 & ~ice3 & (filled - Hh > 12) & (Pmm < 300)          # the salt lake at the basin floor, and only the larger playas
+_lp, _np_ = ndimage.label(_pl)
+if _np_:
+    _ps = ndimage.sum(_pl, _lp, range(1, _np_ + 1)); _kp = np.zeros(_np_ + 1, bool); _kp[1:] = _ps * CS * CS >= 60
+    lake |= _kp[_lp]
 log("drainage, max acc", int(acc.max()))
 
 # ---------------------------------------------------------------- valleys: rivers cut into the land (gives natural drainage relief)

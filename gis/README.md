@@ -14,15 +14,15 @@ What's in this folder:
 | `build_gis.py` | The one-time seed from the terrain generator. Not part of everyday work. |
 | `gpkg_io.py` | Shared code that creates layers and database rules. |
 
-## What's in the database (seeded 17 Dec 2026 from terrain v7.5: the rift, the strait sea, the lake country, the corrected west, the archipelago coast and the hillier land with fjord islands)
+## What's in the database (seeded 17 Dec 2026 from terrain v7.5: the rift, the strait sea, the lake country, the corrected west, the archipelago coast, the hillier land with fjord islands and the south-west microcontinent)
 
 | Layer | Features | Notes |
 | --- | --- | --- |
-| `land_masses` | 521 | The continent, the southern island and every other island and islet, each with its area and highest point. |
-| `lakes` | 59 | Freshwater and salt lakes, including small playas in the desert basin. The five lakes of the lake country (about 53,000 km² together) are noted as such; `LAK-0001`, the main lake, is the largest. |
-| `rivers` | 274 | One feature per river, source to mouth, rebuilt from the drainage model. Each has flow, catchment, Strahler order and what it flows into. `RIV-0001` is the largest by flow. |
-| `drainage_basins` | 173 | Catchments of every river system that ends at the sea or inland, linked to their main river. |
-| `peaks` | 166 | Every summit with at least 500 m prominence, including 20 volcanoes (active, dormant and extinct). `PEK-0001` is the 5,257 m highest point. |
+| `land_masses` | 549 | The continent, the southern island and every other island and islet, each with its area and highest point. `LND-0003` is the microcontinent beyond the south-west trench. |
+| `lakes` | 40 | Freshwater and salt lakes, including the larger salt pans in the desert basin. The five lakes of the lake country (about 53,000 km² together) are noted as such; `LAK-0001`, the main lake, is the largest. |
+| `rivers` | 282 | One feature per river, source to mouth, rebuilt from the drainage model. Each has flow, catchment, Strahler order and what it flows into. `RIV-0001` is the largest by flow. |
+| `drainage_basins` | 181 | Catchments of every river system that ends at the sea or inland, linked to their main river. |
+| `peaks` | 169 | Every summit with at least 500 m prominence, including 20 volcanoes (active, dormant and extinct). `PEK-0001` is the 5,257 m highest point. |
 | `mountain_ranges` | 11 | Northern Kreneyan Alps (with its old eastern arm as a sub-range), the north-west basement ranges, the hill country, the southern island's two ranges and the north-east range. |
 | `landform_regions` | 1 | Desert basin. |
 | `marine_regions` | 2 | Inland Sea, and the strait sea (the rift's northern arm) joining it to the ocean. |

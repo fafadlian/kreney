@@ -228,7 +228,8 @@ def crooked_poly(cx, cy, L, W, brg, seed):
         v += bend * W * (u / (L / 2)) ** 2
         pts.append((cx + u * ux + v * vx, cy + u * uy + v * vy))
     return pts
-big_polys = [crooked_poly(c[0], c[1], c[2], c[3], c[4], 900 + i) for i, c in enumerate(getattr(D, "BIG_ISLANDS", []))]
+big_polys = [crooked_poly(c[0], c[1], c[2], c[3], c[4], c[7] if len(c) > 7 else 900 + i) for i, c in enumerate(getattr(D, "BIG_ISLANDS", []))]
+micro_polys = [p for p, c in zip(big_polys, getattr(D, "BIG_ISLANDS", [])) if c[6] == "microcontinent"]
 fjord_polys = [crooked_poly(c[0], c[1], c[2], c[3], c[4], 700 + i) for i, c in enumerate(getattr(D, "FJORD_ISLANDS", []))]
 coast_isles = raster([crooked_poly(c[0], c[1], c[2], c[3], c[4], 40 + i) for i, c in enumerate(D.ISLANDS[9:])] + [b[0] for b in block_shapes] + shield_polys + big_polys + fjord_polys, smooth=False)
 # natural islands: an elongated core broken up by noise, so no two look alike and none is an oval
@@ -304,7 +305,7 @@ for ch in D.NW_BLOCKS:                                  # tilted basement blocks
     across = np.where(v_ < 0, np.exp(-(np.clip(-v_, 0, None) / (0.16 * W_)) ** 2), np.clip(1 - v_ / W_, 0, 1) ** 1.3)
     blocks = np.maximum(blocks, h_ * along * across * (0.6 + 0.5 * ridged(P[6], Xw, Yw, 18, 4)))
 big_backbones = []
-for (cx, cy, L, W, b, h, kd) in getattr(D, "BIG_ISLANDS", []):   # a low backbone of hills along each big island
+for (cx, cy, L, W, b, h, kd) in [c[:7] for c in getattr(D, "BIG_ISLANDS", [])]:   # a low backbone of hills along each big island
     t = math.radians(b); ux, uy = math.sin(t), math.cos(t)
     big_backbones.append([(cx - 0.36 * L * ux, cy - 0.36 * L * uy, h * 0.6, W * 0.22), (cx, cy, h, W * 0.3),
                           (cx + 0.36 * L * ux, cy + 0.36 * L * uy, h * 0.7, W * 0.22)])
@@ -474,6 +475,10 @@ _nh = ndimage.binary_dilation(main | second | coast_isles, iterations=1) & ~ndim
 _d_nh = ndimage.distance_transform_edt(~_nh).astype(np.float32) * RES
 _d_nh = ndimage.map_coordinates(_d_nh, [(y1 - Yw - cwy) / RES - 0.5, (Xw + cwx - x0) / RES - 0.5], order=1, mode="nearest").astype(np.float32)   # warped like the coast
 SWf = SWf * (0.06 + 0.94 * np.exp(-(np.clip(_d_nh - off, 0, None) / 30) ** 2))   # oceanic (hotspot) islands get no continental shelf
+if micro_polys:                                                   # the microcontinent: a narrow shelf of its own, then deep ocean
+    _dm = ndimage.distance_transform_edt(~raster(micro_polys, smooth=False)).astype(np.float32) * RES
+    _dm = ndimage.map_coordinates(_dm, [(y1 - Yw - cwy) / RES - 0.5, (Xw + cwx - x0) / RES - 0.5], order=1, mode="nearest").astype(np.float32)
+    SWf = np.where(_dm <= _d_nh + 2 * RES + 3, np.minimum(SWf, np.clip(50 + 40 * fbm(P[21], X, Y, 120, 2, offset=8.8), 20, 90)), SWf)
 zsea = -12 - 150 * (1 - np.exp(-off / 45)) - (abyss - 162) * (1 - np.exp(-np.clip(off - SWf, 0, None) / 75))
 zsea -= 3000 * np.exp(-(d_tr / 50) ** 2) * np.clip((off - 25) / 40, 0, 1)
 deepw = np.clip((off - SWf) / 200, 0, 1)

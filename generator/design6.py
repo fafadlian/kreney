@@ -193,8 +193,12 @@ BIG_ISLANDS = [
  (1545,1362,300,110, 105, 1300, "shelf"),        # south of the southern island
  (1265,1330,140, 50, 120,  700, "shelf"),
  (2010,1010,170, 60, 150,  900, "shelf"),        # off the southern island's east coast
+ # v7.6: a microcontinent on the African plate, beyond the south-west trench: a sliver of old continental crust torn
+ # off long ago, now riding toward the trench.  An old worn range, a hooked south-east lobe; it will one day collide.
+ (620,1205, 440,200, 128, 2100, "microcontinent", 1013),
+ (730,1300, 230, 80, 105, 1300, "microcontinent", 1063),
 ]
-BIG_ISLANDS = [k(p[:2]) + (p[2], p[3], p[4], p[5], p[6]) for p in BIG_ISLANDS]
+BIG_ISLANDS = [k(p[:2]) + tuple(p[2:]) for p in BIG_ISLANDS]
 # coasts are drowned unevenly: low ground near the sea floods into sounds and bays, high ground stays as capes and
 # islands (the look of a continent with its ice removed).  amplitude m, noise wavelength km, reach inland km
 DROWN = (700.0, 130.0, 140.0)
