@@ -24,3 +24,4 @@ Kreney_project_kit.zip
 *.gpkg-wal
 *.gpkg-shm
 *.gpkg-journal
+docs/map/data/history.json

@@ -78,6 +78,15 @@ Results:
 
 The climate also drives the rivers and lakes, so each rebuild can change them a little. The desert basin keeps only salt pans larger than 150 km².
 
+## Atlas website (docs/)
+
+`docs/map/` is an interactive atlas that runs as a plain static site, ready for GitHub Pages (Settings, Pages, deploy from the `main` branch, `/docs` folder). It shows terrain, Köppen climate zones, natural vegetation, and monthly temperature, rainfall and snow cover. Tap a land for its climate chart and snow months. January is summer and July is winter.
+
+- Layers are 3 km grids in `docs/map/layers/`, made by `generator/atlas/layers.py` from the climate model's monthly fields.
+- Snow cover comes from a simple monthly snowpack model: snow builds up below freezing and melts at 3.5 mm per degree-day. Ground counts as snow-covered above 10 mm of water in the pack. Snow that lasts all twelve months marks glaciers and permanent snowfields (about 27,000 km²).
+- `data/tables/lands_climate.csv` gives every base land's monthly temperature, rain and snow, its height, Köppen class and biome. Use it when placing cities, farms and roads.
+- The history mode ("Who ruled") appears only when `docs/map/data/history.json` is present. That file is kept out of git for now.
+
 ## The GIS (start here for new work)
 
 `gis/kreney.gpkg` is the master map. It holds every land mass, lake, river, catchment, peak, range and named place, each with a permanent ID (`RIV-0012`, `PEK-0001`, ...), name fields and coordinates. It also has empty, ready-made layers for settlements, provinces, roads, railways and ferries. See [gis/README.md](gis/README.md) for how to edit and name things, and [gis/DATA_DICTIONARY.md](gis/DATA_DICTIONARY.md) for every field. The GeoJSON and GeoTIFF files under `data/` are the generator snapshot it was seeded from.
