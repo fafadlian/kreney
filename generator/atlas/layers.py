@@ -22,6 +22,8 @@ for yr in range(4):
         if yr==3: S[i]=swe
 snow=(S>10)&m[None]
 perm=snow.all(0)|(ice&m)
+# occasional snow: cold, wet month where snow falls on some days but does not lie all month
+occ=(Tm<3.5)&(Pm>10)&m[None]
 nsnow=snow.sum(0)
 
 def hexrgb(h): h=h.lstrip('#'); return tuple(int(h[i:i+2],16) for i in (0,2,4))
@@ -58,8 +60,9 @@ PST=[(0,'#f7f1e1'),(10,'#e9e2b8'),(30,'#c2dba0'),(60,'#7fc29b'),(100,'#3fa3b7'),
 for i in range(12):
     save(ramp(Tm[i],TST),m.astype(float),f'temp_{i+1:02d}')
     save(ramp(Pm[i],PST),m.astype(float),f'rain_{i+1:02d}')
-    s=snow[i]; rgb=np.where(perm[...,None],np.array(hexrgb('#9fd3ff'),np.float32),np.array([255,255,255],np.float32))
-    rgb=np.broadcast_to(rgb,(H,W,3)); save(rgb,(s|perm).astype(float)*0.95,f'snow_{i+1:02d}',lossless=True)
+    s=snow[i]; o=occ[i]&~s&~perm
+    rgb=np.zeros((H,W,3),np.float32); rgb[:]=hexrgb('#ffffff'); rgb[perm]=hexrgb('#9fd3ff'); rgb[o]=hexrgb('#c9c2e8')
+    save(rgb,(s|perm|o).astype(float)*0.95,f'snow_{i+1:02d}',lossless=True)
 # snow base: relief greyed
 g=(0.35+0.65*hs)*170+40; save(np.dstack([g,g*1.02,g*1.05]),m.astype(float),'grey')
 LEG['temp']=[[a,b] for a,b in TST]; LEG['rain']=[[a,b] for a,b in PST]; LEG['relief']=[[a,b] for a,b in HYP]
@@ -76,7 +79,7 @@ for l in L:
     p=[int(round(float(Pm[j][sel].mean()))) for j in range(12)]
     sf=[round(float(snow[j][sel].mean()),2) for j in range(12)]
     stats[f'LDS-{i+0:04d}']=dict(t=t,p=p,snow=sf,perm=round(float(perm[sel].mean()),3),
-        snow_months=round(float(nsnow[sel].mean()),1),emax=int(e3[sel].max()),emean=int(e3[sel].mean()))
+        snow_months=round(float(nsnow[sel].mean()),1),occ=[round(float((occ[j]&~snow[j])[sel].mean()),2) for j in range(12)],emax=int(e3[sel].max()),emean=int(e3[sel].mean()))
 json.dump({'legend':LEG,'stats':stats,'bounds':[-1980,-1559,2088,1540]},open('/home/user/atlas/out/climate.json','w'))
 print('lands',len(stats),'perm snow km2',int(perm.sum()*9),'any-snow km2',int((nsnow>0).sum()*9))
-print('snow area by month km2',[int(snow[i].sum()*9) for i in range(12)])
+print('occasional by month km2',[int((occ[i]&~snow[i]).sum()*9) for i in range(12)]);print('snow area by month km2',[int(snow[i].sum()*9) for i in range(12)])

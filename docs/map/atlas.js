@@ -82,7 +82,7 @@ const INFO={
  biome:['Vegetation','Natural vegetation, before farming and cities.','Biomes from climate, height and soils: the natural cover before people cleared it.'],
  temp:['Temperature','Average temperature in','Monthly mean air temperature, including the cooling with height.'],
  rain:['Rainfall','Rain and snowfall in','Monthly precipitation in millimetres.'],
- snow:['Snow cover','Ground under snow at the end of','From a simple snowpack model: snow builds up when it is below freezing and melts as it warms. Pale blue is snow that never melts in any month (glaciers and permanent snowfields).']};
+ snow:['Snow cover','Ground under snow at the end of','From a simple snowpack model: snow builds up when it is below freezing and melts as it warms. White is ground that stays snow-covered. Lilac is where snow falls in cold spells but melts within days. Pale blue never melts (glaciers and permanent snowfields).']};
 
 function legend(){
   if(mode==='history'){const used={};L.forEach((l,i)=>cell(i,era).p.forEach(k=>used[k]=(used[k]||0)+l.a));
@@ -94,7 +94,7 @@ function legend(){
   else if(mode==='relief')$('chips').innerHTML=ramp(LEG.relief,' m');
   else if(mode==='temp')$('chips').innerHTML=ramp(LEG.temp,'°C');
   else if(mode==='rain')$('chips').innerHTML=ramp(LEG.rain,' mm');
-  else if(mode==='snow')$('chips').innerHTML=`<div><span class="sw" style="background:#fff"></span>Snow on the ground</div><div><span class="sw" style="background:#9fd3ff"></span>Snow all year round</div><div><span class="sw" style="background:#b4b8bb"></span>No snow</div>`}
+  else if(mode==='snow')$('chips').innerHTML=`<div><span class="sw" style="background:#fff"></span>Snow on the ground</div><div><span class="sw" style="background:#9fd3ff"></span>Snow all year round</div><div><span class="sw" style="background:#c9c2e8"></span>Snow falls on some days, then melts</div><div><span class="sw" style="background:#b4b8bb"></span>No snow</div>`}
 
 function holders(ri){const m={};L.forEach((l,i)=>{if(l.r===ri)m[C[i][era]]=(m[C[i][era]]||0)+l.a});return Object.keys(m).sort((a,b)=>m[b]-m[a]).map(Number)}
 
@@ -150,9 +150,9 @@ function card(){
     <div class="tl">${C[i].map((x,j)=>`<div class="${j===era?'on':''}"><em>${esc(E[j])}</em><span>${esc(T[x].t)}</span></div>`).join('')}</div>`}
   else if(s){
     const warm=Math.max(...s.t),cold=Math.min(...s.t),yr=s.p.reduce((a,b)=>a+b,0);
-    h+=`<dl class="kv"><dt>Climate</dt><dd>${esc(s.kop||'')}${KN[s.kop]?' · '+esc(KN[s.kop]):''}</dd><dt>Vegetation</dt><dd>${esc(s.bio||'')}</dd><dt>Height</dt><dd>${s.emean} m on average, up to ${s.emax} m</dd><dt>Temperature</dt><dd>${warm.toFixed(1)}°C warmest month, ${cold.toFixed(1)}°C coldest</dd><dt>Rain</dt><dd>${yr} mm a year</dd><dt>Snow</dt><dd>${s.perm>0.05?`Snow all year on ${Math.round(s.perm*100)}% of it`:s.snow_months>=0.5?`About ${s.snow_months.toFixed(1)} months under snow`:'Little or no lying snow'}</dd></dl>`;
+    h+=`<dl class="kv"><dt>Climate</dt><dd>${esc(s.kop||'')}${KN[s.kop]?' · '+esc(KN[s.kop]):''}</dd><dt>Vegetation</dt><dd>${esc(s.bio||'')}</dd><dt>Height</dt><dd>${s.emean} m on average, up to ${s.emax} m</dd><dt>Temperature</dt><dd>${warm.toFixed(1)}°C warmest month, ${cold.toFixed(1)}°C coldest</dd><dt>Rain</dt><dd>${yr} mm a year</dd><dt>Snow</dt><dd>${s.perm>0.05?`Snow all year on ${Math.round(s.perm*100)}% of it`:s.snow_months>=0.5?`About ${s.snow_months.toFixed(1)} months under snow`:(s.occ||[]).some(v=>v>0.2)?`Snow falls some winter days (${(s.occ||[]).filter(v=>v>0.2).length} months), but rarely stays`:'Snow is very rare'}</dd></dl>`;
     h+=climograph(s);
-    h+=`<div class="snowrow" title="Share of the land under snow each month">${s.snow.map((v,j)=>`<i title="${MONL[j]}: ${Math.round(v*100)}% under snow" style="background:${v>0.02?`rgba(120,170,220,${(0.15+0.85*v).toFixed(2)})`:''}"></i>`).join('')}</div><p class="note" style="margin:0">Bars: rain. Line: temperature. Row: snow cover by month.</p>`}
+    h+=`<div class="snowrow" title="Share of the land under snow each month">${s.snow.map((v,j)=>{const o=(s.occ||[])[j]||0;return `<i title="${MONL[j]}: ${Math.round(v*100)}% under snow${o>0.02?`, snowfall on some days over ${Math.round(o*100)}%`:''}" style="background:${v>0.02?`rgba(120,170,220,${(0.15+0.85*v).toFixed(2)})`:o>0.02?`rgba(160,145,215,${(0.15+0.7*o).toFixed(2)})`:''}"></i>`}).join('')}</div><p class="note" style="margin:0">Bars: rain. Line: temperature. Row: blue months have lying snow, lilac months have passing snowfalls.</p>`}
   else h+='<p class="held">No climate grid for this land yet.</p>';
   $('card').innerHTML=h}
 
