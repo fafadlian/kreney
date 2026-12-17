@@ -612,6 +612,44 @@ def main():
     R["lands"] = recs
     print("lands", len(recs))
 
+    # ------------------------------------------------------------------ provinces (2026 draft, built from whole base lands)
+    pv_path = ROOT / "data" / "tables" / "provinces_draft_v1.csv"
+    if pv_path.exists():
+        import csv
+        PT = {"Province": "province", "Independent Province": "independent province",
+              "Kingdom (Union member)": "kingdom", "Free city (Union member)": "free city",
+              "Crown domain": "crown domain", "Independent Country (crown)": "crown country",
+              "Union land": "union land", "Sworn reserve": "sworn reserve"}
+        rows = list(csv.DictReader(open(pv_path, encoding="utf-8")))
+        by_land = {r["land_kid"]: r for r in rows}
+        units = {}
+        for r in rows:
+            units.setdefault(r["unit"], []).append(r)
+        land_geom = {p["kid"]: g for g, p in R["lands"]}
+        order = sorted(units, key=lambda u: (min(x["land_kid"] for x in units[u])))
+        prv, unit_kid = [], {}
+        for i, u in enumerate(order):
+            rs = units[u]
+            g = unary_union([land_geom[x["land_kid"]] for x in rs if x["land_kid"] in land_geom]).buffer(0)
+            g = g if g.geom_type == "MultiPolygon" else MultiPolygon([g])
+            name = u[0].upper() + u[1:]
+            hima = sorted({x["hima"] for x in rs if x["hima"]})
+            pop = sum(float(x["pop_est_millions"] or 0) for x in rs)
+            p = base(name, "working", source="provinces_draft_v1",
+                     notes=f"2026 draft. {rs[0]['unit_type']}. About {pop:.1f} million people (draft estimate).")
+            p.update(kid=kid("PRV", i + 1), feature_type=PT[rs[0]["unit_type"]], union_member=rs[0]["union_member"],
+                     hima="; ".join(hima) or None, land_count=len(rs), population=int(round(pop * 1e6)),
+                     area_km2=area_km2(g), **label(g))
+            unit_kid[u] = (p["kid"], name)
+            prv.append((g, p))
+        R["provinces"] = prv
+        for g, p in R["lands"]:
+            r = by_land.get(p["kid"])
+            if r:
+                p.update(province_kid=unit_kid[r["unit"]][0], province=unit_kid[r["unit"]][1],
+                         union_member=r["union_member"], hima=r["hima"] or None)
+        print("provinces", len(prv))
+
     # ------------------------------------------------------------------ climate (climate6 / climate_maps6 via export_kit)
     cz = gpd.read_file(VEC / "climate_zones.geojson")
     recs = []

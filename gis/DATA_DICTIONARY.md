@@ -40,7 +40,7 @@ Every layer is stored in longitude/latitude (EPSG:4326) in `kreney.gpkg`. Every 
 | `climate_stations` | `CLS-` | Point | climate | Climate normals for a lowland spot in each key region: monthly temperature and rain. |
 | `sea_routes` | `RTE-` | LineString | maritime | Sea routes and shipping lanes. |
 | `territories` | `TER-` | MultiPolygon | political | Territories and claims outside the provinces. |
-| `provinces` | `PRV-` | MultiPolygon | political | First-level subdivisions of Kreney (to be drawn). |
+| `provinces` | `PRV-` | MultiPolygon | political | First-level subdivisions of Kreney. Seeded from the 2026 draft (data/tables/provinces_draft_v1.csv), one feature per unit, built from whole base lands. |
 | `settlements` | `SET-` | Point | human | Cities, towns and villages (to be placed). |
 | `roads` | `ROD-` | LineString | human | Roads (to be drawn). |
 | `railways` | `RLY-` | LineString | human | Railways (to be drawn). |
@@ -204,6 +204,10 @@ Base lands: small units of about 11,500 km2 cut along ridges, big rivers and coa
 | `rain_mm` | Rain (mm a year) |  | Mean yearly rain. |
 | `temp_jan_c` | January (C) |  | Mean January temperature: midsummer. |
 | `temp_jul_c` | July (C) |  | Mean July temperature: midwinter. |
+| `province_kid` | Province (ID) |  | kid of the province or other first-level unit (2026 draft). |
+| `province` | Province |  | Name of the province or other first-level unit (2026 draft). |
+| `union_member` | Union member |  | Republic, Rührenzeug, the Free City of Steefleit, ... (2026 draft). |
+| `hima` | Hima |  | The hima reserve the land is part of, if any (2026 draft). |
 | `description` | Description |  | Short generated summary of the land's traits. |
 | `area_km2` | Area (km2) |  | Derived, equal-area. Refreshed by kgis.py refresh. |
 | `label_lon` | Label longitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
@@ -289,11 +293,14 @@ Territories and claims outside the provinces. IDs look like `TER-0001`. Geometry
 
 ### provinces
 
-First-level subdivisions of Kreney (to be drawn). IDs look like `PRV-0001`. Geometry: MultiPolygon.
+First-level subdivisions of Kreney. Seeded from the 2026 draft (data/tables/provinces_draft_v1.csv), one feature per unit, built from whole base lands. IDs look like `PRV-0001`. Geometry: MultiPolygon.
 
 | Field | Shown as | Allowed values | Meaning |
 | --- | --- | --- | --- |
 | `feature_type` | Type | `province_type` | Allowed values: see the province_type list. |
+| `union_member` | Union member |  | The member of the Union the unit belongs to: Republic, Rührenzeug, the Free City of Steefleit, ... |
+| `hima` | Hima |  | Smaller hima reserves inside the unit, separated by ';'. |
+| `land_count` | Base lands |  | Number of base lands in the unit. |
 | `capital_kid` | Capital |  | kid of the capital settlement. |
 | `population` | Population |  | People. |
 | `established` | Established (year) |  | Year in the Kreney calendar. |
@@ -377,7 +384,7 @@ Draft regions behind the population table. Not provinces. IDs look like `ARG-000
 - **`route_type`** (Kind of sea route): sea road, shipping lane, ferry route, historic route
 - **`territory_type`** (Kind of territory): national territory, territorial claim, dependency, maritime zone
 - **`settlement_rank`** (Rank of a settlement): national capital, regional capital, city, town, village, outpost, ruin
-- **`province_type`** (Kind of subdivision): province, state, territory, district
+- **`province_type`** (Kind of subdivision): province, independent province, kingdom, free city, crown domain, crown country, union land, sworn reserve, state, territory, district
 - **`road_class`** (Road class): motorway, trunk, regional, local, historic route
 - **`rail_class`** (Rail class): high-speed, main line, regional, freight, metro, historic
 - **`ferry_kind`** (Ferry kind): passenger, vehicle, rail, freight

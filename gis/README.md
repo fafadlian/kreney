@@ -32,7 +32,8 @@ What's in this folder:
 | `biomes` | 587 | Natural biomes, one feature per connected area of 300 km² or more, unnamed and ready to name. |
 | `climate_stations` | 16 | Monthly temperature and rain for a lowland spot in each key region. |
 | `tectonic_lines`, `sea_routes`, `territories` | 42, 1, 1 | Trenches, rift segments, transform faults and ocean ridges; the sea road; the Antarctic claim. |
-| `provinces`, `settlements`, `roads`, `railways`, `ferries` | 0 | Empty and ready, with their fields defined. |
+| `provinces` | 42 | **2026 draft.** The first-level units of the Union: 34 Republic provinces (two of them independent provinces), the kingdoms of Rührenzeug and Terodoru, the Free City of Steefleit, the Sheltan's crown lands, Pulu-pulu, the Inner High Hima and four Union lands, including the capital district of Sjahid. Each is built from whole base lands, and every land carries its `province`, `union_member` and `hima`. The source table is `data/tables/provinces_draft_v1.csv`. |
+| `settlements`, `roads`, `railways`, `ferries` | 0 | Empty and ready, with their fields defined. |
 | `analysis_regions` | 8 | The draft population regions. They aren't provinces. |
 
 Names already agreed in the sketch (Kreney, the eight numbered features) are marked `agreed`. Descriptive placeholders such as "Cradle river" or "West gate" are marked `working`. Everything else is `unnamed` and waiting for a name.

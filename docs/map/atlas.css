@@ -93,3 +93,11 @@ section{margin:26px auto 40px}
 .snowrow i{height:16px;border-radius:3px;background:var(--chip);border:1px solid var(--line)}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:15px;margin:6px 0}
 .kv dt{color:var(--mute)}.kv dd{margin:0}
+
+.pb path{fill:none;stroke:#3b4544;stroke-width:1.9;vector-effect:non-scaling-stroke;pointer-events:none;display:none}
+.prov .pb path{display:inline}
+.prov .rb path{display:none}
+.prov .rg{stroke:rgba(255,255,255,.8);stroke-width:.5}
+.prov .rg.sel{stroke:var(--ink);stroke-width:2.6}
+td.num,th.num{text-align:right;white-space:nowrap}
+.chips small{color:var(--mute);margin-left:4px}
