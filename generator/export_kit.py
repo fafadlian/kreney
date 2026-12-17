@@ -72,8 +72,32 @@ write_tif("elevation_main_1500m", np.round(H), D.EXT_MAIN, RM, "int16", desc="El
 Ho = np.where(Ov["ice"], np.maximum(Ov["H"], 1), Ov["H"])
 write_tif("elevation_overview_4500m", np.round(Ho), D.EXT_OVER, RO, "int16", desc="Elevation and sea depth incl. the Antarctic ice surface, metres; 4.5 km cells")
 write_tif("rainfall_mm_per_year_3km", np.where(P3 > 0, np.round(P3), -1), EXT3, 3.0, "int16", nodata=-1, desc="Mean annual rainfall, mm; land only")
-TF = K["TF"]
-write_tif("temperature_mean_C_3km", np.where(P3 > 0, TF, -99), EXT3, 3.0, "float32", nodata=-99, desc="Mean annual air temperature at ground level, deg C; land only")
+# ---------------------------------------------------------------- climate (climate6 / climate_maps6)
+import climate6 as CLM
+CC = np.load("climate_classes_main.npz")
+_lm = P3 > 0
+write_tif("temperature_mean_C_3km", np.where(_lm, CC["Tann"], -99), EXT3, 3.0, "float32", nodata=-99, desc="Mean annual air temperature at ground level, deg C; land only")
+write_tif("temperature_jan_C_3km", np.where(_lm, CC["Tjan"], -99), EXT3, 3.0, "float32", nodata=-99, desc="January (midsummer) mean air temperature at ground level, deg C; land only")
+write_tif("temperature_jul_C_3km", np.where(_lm, CC["Tjul"], -99), EXT3, 3.0, "float32", nodata=-99, desc="July (midwinter) mean air temperature at ground level, deg C; land only")
+write_tif("rainfall_summer_mm_3km", np.where(_lm, np.round(CC["Psum"]), -1), EXT3, 3.0, "int16", nodata=-1, desc="Rain in the warm half-year, October to March, mm; land only")
+write_tif("rainfall_winter_mm_3km", np.where(_lm, np.round(CC["Pwin"]), -1), EXT3, 3.0, "int16", nodata=-1, desc="Rain in the cool half-year, April to September, mm; land only")
+write_tif("koppen_class_3km", CC["kop"], EXT3, 3.0, "uint8", nodata=0, desc="Koppen-Geiger climate class; see data/legends/koppen_classes.csv")
+write_tif("biome_class_3km", CC["bio"], EXT3, 3.0, "uint8", nodata=0, desc="Natural biome (vegetation with no farms or towns); see data/legends/biome_classes.csv")
+os.makedirs(os.path.join(OUT, "data", "legends"), exist_ok=True)
+import csv
+def _legend(path, rows, hdr):
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f); w.writerow(hdr); w.writerows(rows)
+_legend(os.path.join(OUT, "data", "legends", "koppen_classes.csv"),
+        [(i + 1, c, n, "#%02x%02x%02x" % col) for i, (c, n, col) in enumerate(CLM.KOPPEN)], ["value", "code", "name", "colour"])
+_legend(os.path.join(OUT, "data", "legends", "biome_classes.csv"),
+        [(i + 1, n, d, "#%02x%02x%02x" % col) for i, (n, d, col) in enumerate(CLM.BIOMES)], ["value", "name", "description", "colour"])
+def _qml(path, items):                                  # QGIS picks up a .qml beside a raster with the same name
+    ents = "".join(f'<paletteEntry value="{v}" label="{l}" color="{c}" alpha="255"/>' for v, l, c in items)
+    open(path, "w").write('<!DOCTYPE qgis><qgis version="3.28"><pipe><rasterrenderer type="paletted" band="1" opacity="1">'
+                          f'<colorPalette>{ents}</colorPalette></rasterrenderer></pipe></qgis>')
+_qml(os.path.join(OUT, "data", "rasters", "koppen_class_3km.qml"), [(i + 1, f"{c} {n}", "#%02x%02x%02x" % col) for i, (c, n, col) in enumerate(CLM.KOPPEN)])
+_qml(os.path.join(OUT, "data", "rasters", "biome_class_3km.qml"), [(i + 1, n, "#%02x%02x%02x" % col) for i, (n, d, col) in enumerate(CLM.BIOMES)])
 dens = K["dens"]
 write_tif("population_density_3km", np.where(P3 > 0, dens, -1), EXT3, 3.0, "float32", nodata=-1, desc="Draft population model, people per km2; land only")
 
@@ -239,11 +263,38 @@ for i, nm in enumerate(names):
         reg_feats.append((g, {"name": nm, "population_millions": r["pop"], "density_per_km2": r["dens"], "area_km2": r["area"]}))
 n_rg = write_geojson("population_regions_draft", reg_feats, "Draft analysis regions used for the population table (not provinces).")
 
+# climate zones, biomes and the climate stations of the key regions
+_kf = []
+for i, (c, n, _) in enumerate(CLM.KOPPEN):
+    for pg in polys_from_mask(CC["kop"] == i + 1, EXT3, 3.0, 30.0, 1.5):
+        _kf.append((pg, {"code": c, "name": n, "area_km2": round(pg.area, -1)}))
+n_kz = write_geojson("climate_zones", _kf, "Koppen-Geiger climate zones (southern-hemisphere seasons: summer is October to March). Pieces under 30 km2 left out.")
+_bf = []
+for i, (n, d, _) in enumerate(CLM.BIOMES):
+    for pg in polys_from_mask(CC["bio"] == i + 1, EXT3, 3.0, 30.0, 1.5):
+        _bf.append((pg, {"biome": n, "description": d, "area_km2": round(pg.area, -1)}))
+n_bz = write_geojson("biomes", _bf, "Natural biomes: the vegetation the land would carry with no farms or towns. Pieces under 30 km2 left out.")
+_sites = json.load(open("climate_sites.json"))
+_sf = []
+for s in _sites:
+    pr = {"name": s["name"], "elev_m": s["elev_m"], "koppen": s["koppen"], "biome": s["biome"],
+          "T_mean_C": round(float(np.mean(s["T"])), 1), "P_year_mm": int(sum(s["P"]))}
+    pr.update({f"T_{m}": t for m, t in zip(CLM.MONTHS, s["T"])}); pr.update({f"P_{m}": p for m, p in zip(CLM.MONTHS, s["P"])})
+    _sf.append((Point(s["x_km"], s["y_km"]), pr))
+n_cs = write_geojson("climate_stations", _sf, "Climate normals for a lowland spot in each key region: monthly mean temperature (C) and rain (mm).")
+with open(os.path.join(OUT, "data", "climate_normals.csv"), "w", newline="") as f:
+    w = csv.writer(f)
+    w.writerow(["region", "lon", "lat", "elev_m", "koppen", "biome", "measure"] + CLM.MONTHS + ["year"])
+    for s in _sites:
+        w.writerow([s["name"], s["lon"], s["lat"], s["elev_m"], s["koppen"], s["biome"], "temperature_C"] + s["T"] + [round(float(np.mean(s["T"])), 1)])
+        w.writerow([s["name"], s["lon"], s["lat"], s["elev_m"], s["koppen"], s["biome"], "rain_mm"] + s["P"] + [int(sum(s["P"]))])
+print("climate zones", n_kz, "biomes", n_bz, "stations", n_cs)
+
 print("land", n_land, "lakes", n_lake, "rivers", n_riv, "plates", n_pl, "sea", n_sea, "features", n_ft, "regions", n_rg)
 
 # ---------------------------------------------------------------- generator source and atlas files
-for f in ["noise.py", "design6.py", "gen6.py", "render6.py", "export6.py", "build_page6.py", "page_template6.html", "export_kit.py", "antarctica_rings.json"]:
+for f in ["noise.py", "design6.py", "gen6.py", "render6.py", "export6.py", "build_page6.py", "page_template6.html", "export_kit.py", "antarctica_rings.json", "climate6.py", "climate_maps6.py"]:
     shutil.copy(f, os.path.join(OUT, "generator", f))
-for f in ["index.html", "kreney.json", "kreney_relief.webp", "kreney_overview.webp", "kreney_density.webp", "land-hi.json", "land-lo.json"]:
+for f in ["index.html", "kreney.json", "kreney_relief.webp", "kreney_overview.webp", "kreney_density.webp", "kreney_climate.webp", "kreney_biomes.webp", "kreney_climographs.webp", "land-hi.json", "land-lo.json"]:
     shutil.copy(os.path.join("../atlas", f), os.path.join(OUT, "atlas", f))
 json.dump(O["stats"], open(os.path.join(OUT, "data", "key_figures.json"), "w"), indent=1)

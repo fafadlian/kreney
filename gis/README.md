@@ -14,19 +14,22 @@ What's in this folder:
 | `build_gis.py` | The one-time seed from the terrain generator. Not part of everyday work. |
 | `gpkg_io.py` | Shared code that creates layers and database rules. |
 
-## What's in the database (seeded 17 Dec 2026 from terrain v7.5: the rift, the strait sea, the lake country, the corrected west, the archipelago coast, the hillier land with fjord islands and the south-west microcontinent)
+## What's in the database (seeded 17 Dec 2026 from terrain v7.5: the rift, the strait sea, the lake country, the corrected west, the archipelago coast, the hillier land with fjord islands, the south-west microcontinent, and the climate and biomes)
 
 | Layer | Features | Notes |
 | --- | --- | --- |
-| `land_masses` | 549 | The continent, the southern island and every other island and islet, each with its area and highest point. `LND-0003` is the microcontinent beyond the south-west trench. |
-| `lakes` | 40 | Freshwater and salt lakes, including the larger salt pans in the desert basin. The five lakes of the lake country (about 53,000 km² together) are noted as such; `LAK-0001`, the main lake, is the largest. |
-| `rivers` | 282 | One feature per river, source to mouth, rebuilt from the drainage model. Each has flow, catchment, Strahler order and what it flows into. `RIV-0001` is the largest by flow. |
-| `drainage_basins` | 181 | Catchments of every river system that ends at the sea or inland, linked to their main river. |
-| `peaks` | 169 | Every summit with at least 500 m prominence, including 20 volcanoes (active, dormant and extinct). `PEK-0001` is the 5,257 m highest point. |
+| `land_masses` | 519 | The continent, the southern island and every other island and islet, each with its area and highest point. `LND-0003` is the microcontinent beyond the south-west trench. |
+| `lakes` | 30 | Freshwater and salt lakes, including the salt pans in the desert basin over 150 km². The five lakes of the lake country (about 53,000 km² together) are noted as such; `LAK-0001`, the main lake, is the largest; `LAK-0002` is the desert basin's salt lake. |
+| `rivers` | 228 | One feature per river, source to mouth, rebuilt from the drainage model. Each has flow, catchment, Strahler order and what it flows into. `RIV-0001` is the largest by flow. |
+| `drainage_basins` | 150 | Catchments of every river system that ends at the sea or inland, linked to their main river. |
+| `peaks` | 168 | Every summit with at least 500 m prominence, including 20 volcanoes (active, dormant and extinct). `PEK-0001` is the 5,263 m highest point. |
 | `mountain_ranges` | 11 | Northern Kreneyan Alps (with its old eastern arm as a sub-range), the north-west basement ranges, the hill country, the southern island's two ranges and the north-east range. |
 | `landform_regions` | 1 | Desert basin. |
 | `marine_regions` | 2 | Inland Sea, and the strait sea (the rift's northern arm) joining it to the ocean. |
 | `named_points` | 27 | North Gulf, the lake country, Cradle lands, Breadbasket plains, Tropical north-east, West and East gates, the two triple junctions, the cradle river mouth, and 16 unnamed parts of the strait sea (narrows, basins, gulfs, islands, the caldera island, the peninsula, the lagoon and the deltas) and the hotspot atoll, each with a descriptive label in its notes. |
+| `climate_zones` | 21 | Koppen-Geiger climate zones, one feature per class. |
+| `biomes` | 587 | Natural biomes, one feature per connected area of 300 km² or more, unnamed and ready to name. |
+| `climate_stations` | 16 | Monthly temperature and rain for a lowland spot in each key region. |
 | `tectonic_lines`, `sea_routes`, `territories` | 42, 1, 1 | Trenches, rift segments, transform faults and ocean ridges; the sea road; the Antarctic claim. |
 | `provinces`, `settlements`, `roads`, `railways`, `ferries` | 0 | Empty and ready, with their fields defined. |
 | `analysis_regions` | 8 | The draft population regions. They aren't provinces. |

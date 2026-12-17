@@ -1,0 +1,33 @@
+region,lon,lat,elev_m,koppen,biome,measure,Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec,year
+North Gulf,62.89,-27.58,10,Cwa,Mangrove and tidal wetland,temperature_C,23.3,23.3,22.5,21.0,19.3,17.8,16.9,16.8,17.6,19.1,20.9,22.4,20.1
+North Gulf,62.89,-27.58,10,Cwa,Mangrove and tidal wetland,rain_mm,228,198,147,88,37,7,7,37,88,147,198,228,1410
+Breadbasket plains,61.28,-30.14,610,Cwa,Grassland and steppe,temperature_C,22.1,22.2,20.9,18.6,16.0,13.6,12.2,12.1,13.4,15.7,18.4,20.7,17.2
+Breadbasket plains,61.28,-30.14,610,Cwa,Grassland and steppe,rain_mm,127,111,82,49,21,4,4,21,49,82,111,127,788
+Cradle lands,68.22,-31.59,750,Cwb,Grassland and steppe,temperature_C,21.1,21.2,19.7,17.1,14.0,11.3,9.7,9.6,11.1,13.7,16.8,19.5,15.4
+Cradle lands,68.22,-31.59,750,Cwb,Grassland and steppe,rain_mm,117,102,76,45,19,4,4,19,45,76,102,117,726
+Desert basin,60.74,-34.8,850,BWk,Desert and semi-desert,temperature_C,18.9,18.9,17.3,14.3,10.8,7.8,6.0,5.9,7.5,10.5,14.0,17.0,12.4
+Desert basin,60.74,-34.8,850,BWk,Desert and semi-desert,rain_mm,23,20,16,11,7,4,4,7,11,16,20,23,162
+Copper hills,58.17,-32.64,1310,BSk,Grassland and steppe,temperature_C,17.6,17.7,16.0,12.9,9.4,6.2,4.4,4.3,6.0,9.0,12.6,15.7,11.0
+Copper hills,58.17,-32.64,1310,BSk,Grassland and steppe,rain_mm,49,43,32,19,8,2,2,8,19,32,43,49,306
+Lake country,70.85,-33.88,530,Cfb,Open woodland,temperature_C,21.5,21.6,19.9,16.9,13.4,10.4,8.5,8.4,10.1,13.1,16.6,19.7,15.0
+Lake country,70.85,-33.88,530,Cfb,Open woodland,rain_mm,122,109,86,59,36,23,23,36,59,86,109,122,870
+Strait and eastern range,75.49,-33.02,60,Cwa,Open woodland,temperature_C,22.7,22.7,21.8,20.2,18.4,16.7,15.7,15.7,16.6,18.2,20.0,21.7,19.2
+Strait and eastern range,75.49,-33.02,60,Cwa,Open woodland,rain_mm,153,133,99,59,25,5,5,25,59,99,133,153,948
+East coast,77.65,-30.09,370,Cwa,Subtropical moist forest,temperature_C,22.6,22.6,21.6,19.7,17.5,15.6,14.4,14.4,15.4,17.3,19.5,21.4,18.5
+East coast,77.65,-30.09,370,Cwa,Subtropical moist forest,rain_mm,626,544,404,242,101,20,20,101,242,404,544,626,3874
+Tropical north-east,74.6,-24.17,0,Aw,Mangrove and tidal wetland,temperature_C,25.3,25.4,24.6,23.2,21.5,20.1,19.2,19.2,20.0,21.4,23.0,24.5,22.3
+Tropical north-east,74.6,-24.17,0,Aw,Mangrove and tidal wetland,rain_mm,224,197,150,96,49,22,22,49,96,150,197,224,1476
+Northern islands,66.25,-23.93,390,Cwa,Subtropical moist forest,temperature_C,24.4,24.4,23.5,22.0,20.2,18.5,17.6,17.5,18.4,20.0,21.8,23.4,21.0
+Northern islands,66.25,-23.93,390,Cwa,Subtropical moist forest,rain_mm,750,653,484,290,122,24,24,122,290,484,653,750,4646
+Channel islands,67.3,-39.5,10,Csb,Mediterranean scrub and woodland,temperature_C,18.6,18.7,17.7,15.9,13.9,12.1,11.0,11.0,12.0,13.7,15.7,17.5,14.8
+Channel islands,67.3,-39.5,10,Csb,Mediterranean scrub and woodland,rain_mm,14,20,31,43,53,59,59,53,43,31,20,14,440
+"Southern island, north",70.08,-40.73,480,Cfb,Open woodland,temperature_C,15.4,15.5,14.4,12.4,10.0,8.0,6.7,6.7,7.8,9.8,12.1,14.2,11.1
+"Southern island, north",70.08,-40.73,480,Cfb,Open woodland,rain_mm,43,49,59,72,82,88,88,82,72,59,49,43,786
+"Southern island, south",72.21,-45.71,0,Cfb,Temperate broadleaf and mixed forest,temperature_C,14.9,14.9,13.9,12.0,9.8,7.8,6.7,6.6,7.7,9.6,11.8,13.7,10.8
+"Southern island, south",72.21,-45.71,0,Cfb,Temperate broadleaf and mixed forest,rain_mm,103,103,103,102,102,102,102,102,102,103,103,103,1230
+Fjord islands,61.06,-42.11,220,Cfb,Temperate rainforest,temperature_C,15.7,15.7,14.7,12.9,10.8,8.9,7.8,7.8,8.8,10.6,12.7,14.6,11.8
+Fjord islands,61.06,-42.11,220,Cfb,Temperate rainforest,rain_mm,252,278,323,375,420,446,446,420,375,323,278,252,4188
+South-west microcontinent,52.9,-44.01,390,Cfb,Temperate rainforest,temperature_C,14.1,14.2,12.9,10.7,8.0,5.6,4.2,4.2,5.5,7.7,10.4,12.8,9.2
+South-west microcontinent,52.9,-44.01,390,Cfb,Temperate rainforest,rain_mm,280,281,283,286,288,290,290,288,286,283,281,280,3416
+Far-south plateau islands,76.15,-47.44,0,Cfb,Temperate broadleaf and mixed forest,temperature_C,13.5,13.6,12.5,10.6,8.4,6.4,5.2,5.1,6.2,8.1,10.4,12.4,9.4
+Far-south plateau islands,76.15,-47.44,0,Cfb,Temperate broadleaf and mixed forest,rain_mm,102,102,102,101,101,101,101,101,101,102,102,102,1218

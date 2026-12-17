@@ -1,0 +1,32 @@
+value,code,name,colour
+1,Af,Tropical rainforest,#0000ff
+2,Am,Tropical monsoon,#0078ff
+3,Aw,"Tropical savanna, dry winter",#46aafa
+4,As,"Tropical savanna, dry summer",#64befa
+5,BWh,Hot desert,#ff0000
+6,BWk,Cold desert,#ff9696
+7,BSh,Hot steppe,#f5a500
+8,BSk,Cold steppe,#ffdc64
+9,Csa,"Mediterranean, hot summer",#ffff00
+10,Csb,"Mediterranean, warm summer",#c8c800
+11,Csc,"Mediterranean, cold summer",#969600
+12,Cwa,Monsoon-influenced humid subtropical,#96ff96
+13,Cwb,"Subtropical highland, dry winter",#64c864
+14,Cwc,Cold subtropical highland,#329632
+15,Cfa,Humid subtropical,#c8ff50
+16,Cfb,Oceanic,#64ff50
+17,Cfc,Subpolar oceanic,#32c800
+18,Dsa,"Continental, dry hot summer",#ff00ff
+19,Dsb,"Continental, dry warm summer",#c800c8
+20,Dsc,"Subarctic, dry summer",#963296
+21,Dsd,"Subarctic, dry summer, very cold winter",#966496
+22,Dwa,"Continental, dry winter, hot summer",#aaafff
+23,Dwb,"Continental, dry winter, warm summer",#5a78dc
+24,Dwc,"Subarctic, dry winter",#4b50b4
+25,Dwd,"Subarctic, very cold dry winter",#320087
+26,Dfa,"Continental, hot summer",#00ffff
+27,Dfb,"Continental, warm summer",#37c8ff
+28,Dfc,Subarctic,#007d7d
+29,Dfd,"Subarctic, very cold winter",#00465f
+30,ET,Tundra,#b2b2b2
+31,EF,Ice cap,#666666

@@ -1,0 +1,17 @@
+value,name,description,colour
+1,Tropical moist forest,Evergreen and semi-evergreen forest of the wet tropics,#186e28
+2,Mangrove and tidal wetland,"Mangrove forest, salt marsh and tidal flats on warm sheltered coasts",#288c82
+3,Tropical savanna and dry forest,"Tall grass with scattered trees, and dry forest that drops its leaves in the dry season",#afbe46
+4,Subtropical moist forest,"Warm, wet broadleaf forest with laurels, palms and tree ferns",#3c963c
+5,Open woodland,"Myrtle-family (eucalypt-like) woodland over grass, the classic dry-forest country",#96af5a
+6,Mediterranean scrub and woodland,"Evergreen hard-leaved scrub, heath and open forest of dry summers and wet winters",#bea050
+7,Grassland and steppe,"Tall prairie on the moister plains, short-grass steppe on the dry ones, much of it on deep wind-blown loess; the herd and horse country",#d7cd78
+8,Dry savanna and thorn scrub,"Hot, dry grass and thorn bush on the desert fringe",#dcb96e
+9,Desert and semi-desert,"Sparse shrubs, bare rock, gravel plains and dunes",#eedcaf
+10,Salt pans and playas,"Flat salt crusts of closed basins, lakes only after rare floods",#faf8f0
+11,Temperate broadleaf and mixed forest,"Cool, moist forest of southern beech, myrtle and podocarp",#46874b
+12,Temperate rainforest,"Very wet, mossy Gondwanan forest of southern beech, podocarps and monkey-puzzle conifers",#1e5f46
+13,Montane forest and shrubland,Cool forest and scrub of the mountain slopes below the tree line,#64825f
+14,Alpine tundra and fell,"Grass, cushion plants and bare rock above the tree line",#afaaa0
+15,Subantarctic tussock and peat,"Wind-swept tussock grass, peat bogs and megaherbs of the cold southern islands",#96a078
+16,Ice and permanent snow,Glaciers and ice caps,#f5faff

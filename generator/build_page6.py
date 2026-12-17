@@ -209,6 +209,15 @@ rows = "".join(f'<div class="row"><span class="nm">{esc(r["name"])}</span><i sty
                f'<span class="v"><b>{r["pop"]:.0f}M</b> · {fmt(r["dens"])}/km²</span></div>' for r in regs)
 basin = next(r for r in regs if r["name"].startswith("Desert"))
 
+import climate6 as CLM
+CST = json.load(open("climate_stats.json"))
+_kt = sum(CST["koppen"].values()); _bt = sum(CST["biomes"].values())
+_hex = lambda c: "#%02x%02x%02x" % c
+kop_key = "".join(f'<span><i style="background:{_hex(col)}"></i>{c} {esc(n.lower() if c not in ("ET", "EF") else n.lower())} · {CST["koppen"][c] / _kt * 100:.0f}%</span>'
+                  for c, n, col in CLM.KOPPEN if CST["koppen"].get(c, 0) / _kt >= 0.003)
+bio_key = "".join(f'<span title="{esc(d)}"><i style="background:{_hex(col)}"></i>{esc(n)} · {max(1, round(CST["biomes"][n] / _bt * 100))}%</span>'
+                  for n, d, col in CLM.BIOMES if n in CST["biomes"])
+_share = lambda keys: sum(CST["koppen"].get(k, 0) for k in keys) / _kt * 100
 tpl = open("page_template6.html").read()
 rep = {
     "{{MAIN_VB}}": main_vb, "{{MAIN_IMG}}": main_img, "{{MAIN_SVG}}": main_svg,
@@ -224,6 +233,9 @@ rep = {
     "{{KERG}}": fmt(S["dist"]["Kerguelen"]),
     "{{DEEP}}": fmt(S["deep"]), "{{WE}}": fmt(S["span_we"]), "{{NS}}": fmt(S["span_main_ns"]),
     "{{LOWD}}": f"{S['dens_bins'][0]:.0f}", "{{HIGHD}}": f"{sum(S['dens_bins'][3:]):.0f}",
+    "{{KOPKEY}}": kop_key, "{{BIOKEY}}": bio_key,
+    "{{SH_C}}": f"{_share([k for k in CST['koppen'] if k.startswith('C')]):.0f}", "{{SH_B}}": f"{_share([k for k in CST['koppen'] if k.startswith('B')]):.0f}",
+    "{{SH_A}}": f"{_share([k for k in CST['koppen'] if k.startswith('A')]):.0f}", "{{SH_E}}": f"{_share([k for k in CST['koppen'] if k[0] in 'DE']):.0f}",
 }
 for a, b in rep.items():
     tpl = tpl.replace(a, b)

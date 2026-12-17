@@ -393,6 +393,8 @@ def main():
         if gk.is_empty:
             continue
         g = stransform(to_ll, gk)
+        if not g.is_valid:
+            g = g.buffer(0)
         if area_km2(g) < 500:
             continue
         p = base()
@@ -575,6 +577,41 @@ def main():
                  area_km2=area_km2(r.geometry), **label(r.geometry))
         recs.append((r.geometry, p))
     R["analysis_regions"] = recs
+
+    # ------------------------------------------------------------------ climate (climate6 / climate_maps6 via export_kit)
+    cz = gpd.read_file(VEC / "climate_zones.geojson")
+    recs = []
+    for i, (code, grp) in enumerate(sorted(cz.groupby("code"), key=lambda t: list(S.D(S.DOMAINS["koppen_class"][1])).index(
+            next(v for v in S.D(S.DOMAINS["koppen_class"][1]) if v[0] == t[0])))):
+        g = unary_union(list(grp.geometry))
+        if g.geom_type == "Polygon":
+            g = MultiPolygon([g])
+        p = base(grp.iloc[0]["name"], "working", source="climate6 model")
+        p.update(kid=kid("CLZ", i + 1), feature_type=code, area_km2=area_km2(g), **label(g))
+        recs.append((g, p))
+    R["climate_zones"] = recs
+    bz = gpd.read_file(VEC / "biomes.geojson")
+    bz = bz[bz.geometry.apply(area_km2) >= 300].copy()
+    bz["_a"] = bz.geometry.apply(area_km2)
+    bz = bz.sort_values("_a", ascending=False)
+    recs = []
+    for i, (_, r) in enumerate(bz.iterrows()):
+        g = r.geometry if r.geometry.geom_type == "MultiPolygon" else MultiPolygon([r.geometry])
+        p = base("", None, source="climate6 model", notes=r["description"])
+        p.update(kid=kid("BIO", i + 1), feature_type=r["biome"], area_km2=r["_a"], **label(g))
+        recs.append((g, p))
+    R["biomes"] = recs
+    st = gpd.read_file(VEC / "climate_stations.geojson")
+    recs = []
+    for i, (_, r) in enumerate(st.iterrows()):
+        p = base(r["name"] + " station", "working", source="climate6 model",
+                 notes=f"Representative lowland spot for the {r['name']} region.")
+        p.update(kid=kid("CLS", i + 1), elevation_m=float(r["elev_m"]), koppen=r["koppen"], biome=r["biome"],
+                 T_mean_C=float(r["T_mean_C"]), P_year_mm=float(r["P_year_mm"]))
+        for m in ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]:
+            p[f"T_{m}"] = float(r[f"T_{m}"]); p[f"P_{m}"] = float(r[f"P_{m}"])
+        recs.append((r.geometry, p))
+    R["climate_stations"] = recs
 
     # ------------------------------------------------------------------ write
     if out.exists():

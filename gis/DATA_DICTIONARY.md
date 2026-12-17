@@ -33,6 +33,9 @@ Every layer is stored in longitude/latitude (EPSG:4326) in `kreney.gpkg`. Every 
 | `marine_regions` | `SEA-` | MultiPolygon | physical | Named sea areas: seas, gulfs, bays, straits, channels. |
 | `named_points` | `PNT-` | Point | physical | Named places not yet drawn as areas: regions, capes, bays, passes, gates, landmarks. |
 | `tectonic_lines` | `TEC-` | LineString | physical | Plate boundaries: trenches, collision zones, rifts. |
+| `climate_zones` | `CLZ-` | MultiPolygon | climate | Koppen-Geiger climate zones from the climate model, one feature per class. Southern-hemisphere seasons: summer is October to March. |
+| `biomes` | `BIO-` | MultiPolygon | climate | Natural biomes: the vegetation the land would carry with no farms or towns. One feature per connected area of 300 km2 or more, so each can be named. |
+| `climate_stations` | `CLS-` | Point | climate | Climate normals for a lowland spot in each key region: monthly temperature and rain. |
 | `sea_routes` | `RTE-` | LineString | maritime | Sea routes and shipping lanes. |
 | `territories` | `TER-` | MultiPolygon | political | Territories and claims outside the provinces. |
 | `provinces` | `PRV-` | MultiPolygon | political | First-level subdivisions of Kreney (to be drawn). |
@@ -169,6 +172,64 @@ Plate boundaries: trenches, collision zones, rifts. IDs look like `TEC-0001`. Ge
 | `plates` | Plates |  | Which plates meet here. |
 | `length_km` | Length (km) |  | Derived, on the sphere. Refreshed by kgis.py refresh. |
 
+### climate_zones
+
+Koppen-Geiger climate zones from the climate model, one feature per class. Southern-hemisphere seasons: summer is October to March. IDs look like `CLZ-0001`. Geometry: MultiPolygon.
+
+| Field | Shown as | Allowed values | Meaning |
+| --- | --- | --- | --- |
+| `feature_type` | Class | `koppen_class` | Allowed values: see the koppen_class list. |
+| `area_km2` | Area (km2) |  | Derived, equal-area. Refreshed by kgis.py refresh. |
+| `label_lon` | Label longitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
+| `label_lat` | Label latitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
+
+### biomes
+
+Natural biomes: the vegetation the land would carry with no farms or towns. One feature per connected area of 300 km2 or more, so each can be named. IDs look like `BIO-0001`. Geometry: MultiPolygon.
+
+| Field | Shown as | Allowed values | Meaning |
+| --- | --- | --- | --- |
+| `feature_type` | Biome | `biome_type` | Allowed values: see the biome_type list. |
+| `area_km2` | Area (km2) |  | Derived, equal-area. Refreshed by kgis.py refresh. |
+| `label_lon` | Label longitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
+| `label_lat` | Label latitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
+
+### climate_stations
+
+Climate normals for a lowland spot in each key region: monthly temperature and rain. IDs look like `CLS-0001`. Geometry: Point.
+
+| Field | Shown as | Allowed values | Meaning |
+| --- | --- | --- | --- |
+| `elevation_m` | Height (m) |  | Height of the station. |
+| `koppen` | Koppen class | `koppen_class` | Climate class at the station. |
+| `biome` | Biome | `biome_type` | Natural biome at the station. |
+| `T_mean_C` | Mean temperature (C) |  | Yearly mean. |
+| `P_year_mm` | Yearly rain (mm) |  | Yearly total. |
+| `T_Jan` | Temperature Jan (C) |  | Monthly mean air temperature. |
+| `T_Feb` | Temperature Feb (C) |  | Monthly mean air temperature. |
+| `T_Mar` | Temperature Mar (C) |  | Monthly mean air temperature. |
+| `T_Apr` | Temperature Apr (C) |  | Monthly mean air temperature. |
+| `T_May` | Temperature May (C) |  | Monthly mean air temperature. |
+| `T_Jun` | Temperature Jun (C) |  | Monthly mean air temperature. |
+| `T_Jul` | Temperature Jul (C) |  | Monthly mean air temperature. |
+| `T_Aug` | Temperature Aug (C) |  | Monthly mean air temperature. |
+| `T_Sep` | Temperature Sep (C) |  | Monthly mean air temperature. |
+| `T_Oct` | Temperature Oct (C) |  | Monthly mean air temperature. |
+| `T_Nov` | Temperature Nov (C) |  | Monthly mean air temperature. |
+| `T_Dec` | Temperature Dec (C) |  | Monthly mean air temperature. |
+| `P_Jan` | Rain Jan (mm) |  | Monthly rain. |
+| `P_Feb` | Rain Feb (mm) |  | Monthly rain. |
+| `P_Mar` | Rain Mar (mm) |  | Monthly rain. |
+| `P_Apr` | Rain Apr (mm) |  | Monthly rain. |
+| `P_May` | Rain May (mm) |  | Monthly rain. |
+| `P_Jun` | Rain Jun (mm) |  | Monthly rain. |
+| `P_Jul` | Rain Jul (mm) |  | Monthly rain. |
+| `P_Aug` | Rain Aug (mm) |  | Monthly rain. |
+| `P_Sep` | Rain Sep (mm) |  | Monthly rain. |
+| `P_Oct` | Rain Oct (mm) |  | Monthly rain. |
+| `P_Nov` | Rain Nov (mm) |  | Monthly rain. |
+| `P_Dec` | Rain Dec (mm) |  | Monthly rain. |
+
 ### sea_routes
 
 Sea routes and shipping lanes. IDs look like `RTE-0001`. Geometry: LineString.
@@ -284,3 +345,5 @@ Draft regions behind the population table. Not provinces. IDs look like `ARG-000
 - **`rail_class`** (Rail class): high-speed, main line, regional, freight, metro, historic
 - **`ferry_kind`** (Ferry kind): passenger, vehicle, rail, freight
 - **`map_class`** (Map importance): major, minor
+- **`koppen_class`** (Koppen-Geiger climate class): Af, Am, Aw, As, BWh, BWk, BSh, BSk, Csa, Csb, Csc, Cwa, Cwb, Cwc, Cfa, Cfb, Cfc, Dsa, Dsb, Dsc, Dsd, Dwa, Dwb, Dwc, Dwd, Dfa, Dfb, Dfc, Dfd, ET, EF
+- **`biome_type`** (Natural biome): Tropical moist forest, Mangrove and tidal wetland, Tropical savanna and dry forest, Subtropical moist forest, Open woodland, Mediterranean scrub and woodland, Grassland and steppe, Dry savanna and thorn scrub, Desert and semi-desert, Salt pans and playas, Temperate broadleaf and mixed forest, Temperate rainforest, Montane forest and shrubland, Alpine tundra and fell, Subantarctic tussock and peat, Ice and permanent snow

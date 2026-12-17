@@ -2,7 +2,7 @@
 
 Everything needed to keep building Kreney: the map as real geographic data, the scripts that generate it, and the current atlas page. The agreed facts live in the separate **Kreney world bible** document; this kit is the geography behind it.
 
-Version: 17 December 2026 (terrain v7.6: the rift plate story, the strait sea, the lake country, a corrected west, an archipelago coast, hillier land with fjord islands, and a microcontinent beyond the south-west trench, see below).
+Version: 17 December 2026 (terrain v7.6: the rift plate story, the strait sea, the lake country, a corrected west, an archipelago coast, hillier land with fjord islands, and a microcontinent beyond the south-west trench; climate v1: seasons, Koppen zones and biomes, see below).
 
 ## What is inside
 
@@ -17,14 +17,25 @@ data/
     features.geojson          the eight numbered sketch features, summits, active volcanoes, the cradle river mouth
     antarctic_territory.geojson  the claim wedge, 80E to 92E
     population_regions_draft.geojson  the eight analysis regions behind the population table (not provinces)
+    climate_zones.geojson     Koppen-Geiger climate zones
+    biomes.geojson            natural biomes (vegetation with no farms or towns)
+    climate_stations.geojson  monthly temperature and rain for 16 key regions
   rasters/                    GeoTIFF in the Kreney projection (below)
     elevation_main_1500m.tif      elevation and sea depth, metres, 1.5 km cells
     elevation_overview_4500m.tif  same, down to Antarctica, 4.5 km cells
     rainfall_mm_per_year_3km.tif  mean annual rain, land only
     temperature_mean_C_3km.tif    mean annual temperature at ground level, land only
+    temperature_jan_C_3km.tif     January (midsummer) and July (midwinter) mean temperature
+    temperature_jul_C_3km.tif
+    rainfall_summer_mm_3km.tif    rain October to March, and April to September
+    rainfall_winter_mm_3km.tif
+    koppen_class_3km.tif          Koppen-Geiger class (QGIS colours load from the .qml beside it)
+    biome_class_3km.tif           natural biome class (same)
     population_density_3km.tif    draft population model, people per km2 (sums to 300 million)
   kreney_projection.prj       the projection as WKT
   key_figures.json            areas, heights, widths and distances used in the atlas
+  climate_normals.csv         monthly temperature and rain for the 16 key regions
+  legends/                    class tables for the Koppen and biome rasters
 gis/                          the Kreney GIS: kreney.gpkg (master map with IDs and names), tools and data dictionary
 generator/                    Python scripts that build the terrain, climate, rivers, population and atlas
 atlas/                        the atlas web page and its images, as on the Kreney atlas artifact
@@ -33,6 +44,28 @@ atlas/                        the atlas web page and its images, as on the Krene
 ## Plate story (v7)
 
 The African plate is born at a spreading ridge in the south-west ocean and moves north-east. It dives under the mainland at the west-coast trench (which built the volcanic Northern Kreneyan Alps) and under the southern block at the south-west trench (arc volcanoes on the fjord islands). A hotspot on the African plate has left a chain of shield volcanoes, active at the south-west end and older toward the trench. Along the west coast the plate dives steeply under the Alps, which carry the volcanoes; under the north-west lobe it runs flat, so there are no volcanoes there, only blocky basement ranges with steep west faces and flat basins between them. The Alps' eastern arm along the desert basin is older: a collision belt from when the basin's block was welded on, worn down to rounded ridges of 1,500 to 2,500 m. Glacial lakes are confined to the cooler south end of the range. The hotspot chain's islands shrink toward the trench and end in a coral atoll and drowned seamounts. The mainland and the southern block (southern island, south-west islands, far-south plateau) are pulling apart along a young rift: the channel, split into segments by transform faults and dotted with tilted fault-block islands and a few rift volcanoes. A third rift arm runs north to the Inland Sea and has opened into a narrow young sea, the strait sea: twisting narrows over shallow sills, a small first basin, a wide main basin with a long fault-block island and a scatter of block islets, a rift gulf to the west with a delta at its head, a ring-shaped caldera island, a waist where a cape and a long peninsula pinch it, a fjord-like sound behind that peninsula, a deep southern basin, and a narrow outer gate to the ocean. Its west shore has a barrier lagoon; its east shore is the lifted, steep rift shoulder. The lake country fills fault sags on the rift's western flank: a large branching lake with islands, a long narrow fault lake, a pair of twin lakes joined by a short neck, a shallow low lake near the coast and a small upland lake, each at its own level and linked by rivers. Kreney is an archipelago continent: the passive north, east and south margins have wide shelves of drowned continental crust, and nine large and medium islands stand on them, cut off by shallow straits when the sea rose (like Tasmania or Sri Lanka). Low coasts were drowned unevenly, so they are crooked, with sounds reaching deep inland, capes, and scatters of offshore islets; the steep west coast above the trench stays straight. Other coastal islands each have a cause: forearc islands off the west coast, drowned ridges, and reef and barrier islands in the tropical north. The southern hotspot has a trail of older cones running south-south-east, and the far-south islands sit on an oceanic plateau like Kerguelen. Little of Kreney is a flat sheet: most land is rolling hill country, and only the breadbasket and cradle plains stay truly flat. The southern island's north coast is the rift's uplifted shoulder: a ragged escarpment up to about 1,800 m high, cut by gorges, rises behind a narrow coastal strip, and the plateau behind it slopes gently south. Around the southern hotspot lies a stepped basalt plateau cut by canyons, and the old shield country has rolling hills with steep granite inselbergs. The fjord islands, the drowned end of the Alps above the south-west trench, are a broken chain of crooked mountain islands: glaciers cut deep fjords into them, narrow at the head and wide at the mouth, and a few channels split them along their length; skerries fringe the outer coast. Across the south-west trench, on the African plate itself, lies a microcontinent: a crooked island of about 92,000 km², a sliver of old continental crust torn off long ago and now riding toward the trench, where it will one day collide with the fjord islands. It has an old worn range of about 2,100 m, a hooked south-east lobe and only a narrow shelf before the deep ocean. Lakes are few in the north-west lobe and the desert basin: only the larger lakes and salt pans remain.
+
+## Climate and biomes
+
+The climate model (`generator/climate6.py`) carries three wind systems across the terrain and lets each drop rain as it climbs:
+- **Westerlies.** They blow all year in the far south. In winter they swing north to about 30°S, which gives the west coast and the south coast of the mainland wet winters and dry summers, a Mediterranean climate.
+- **South-east trades.** They blow off a warm ocean and water the east coast, mostly in summer.
+- **Summer monsoon.** It comes in from the north over the North Gulf and onto the plains.
+
+Temperature depends on latitude, height (6 °C cooler per 1,000 m) and distance from the sea, because seasons are bigger inland. Two ocean currents also play a part: a cold one up the west coast and a warm one down the east coast. The subtropical high dries the western interior. The big lakes set off summer storms around their shores. Summer runs from October to March.
+
+Results:
+- **Temperate climates** cover about three-quarters of the land. The north and centre of the mainland get monsoon rain in summer and dry winters (Cwa, and Cwb on the uplands). The south of the mainland, the southern island and most islands are oceanic (Cfb).
+- **Dry lands** cover about an eighth:
+  - The desert basin is a cold desert (BWk) of under 200 mm a year, with salt pans.
+  - It is ringed by steppe, which reaches the copper hills.
+  - A Mediterranean climate runs along the west coast below the Alps and the mainland's south coast.
+- **Tropics.** The tropical north-east is savanna with mangroves on its coasts, and monsoon forest on the windward range.
+- **Cold climates.** The high Alps and the southern island's ranges and lava plateau are tundra, cold highland or ice.
+- **Natural vegetation.** Without farms, the plains would be prairie and loess steppe (the breadbasket's horse country). Open woodland would grow around the lake country, subtropical forest on the wet coasts, and Gondwanan temperate rainforest on the fjord islands, the microcontinent and the southern island's wet slopes. Alpine tundra would cover the high ranges.
+- **Key regions.** Monthly normals for 16 key regions are in `data/climate_normals.csv` and the `climate_stations` layer. The atlas page shows them as charts.
+
+The climate also drives the rivers and lakes, so each rebuild can change them a little. The desert basin keeps only salt pans larger than 150 km².
 
 ## The GIS (start here for new work)
 

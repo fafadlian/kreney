@@ -65,40 +65,16 @@ e3 = blk(np.where(land, H, 0)); l3 = blk(land.astype(np.float32)) > 0.5
 X3, Y3 = blk(X), blk(Y)
 ice3 = blk(ice.astype(np.float32)) > 0.5
 inl3 = blk(((d_is < 40) & ~land & (Y > 300)).astype(np.float32)) > 0.5
-es = ndimage.gaussian_filter(np.where(l3, e3, 60), 2.5 * 3 / CS)
+import climate6
+_imw = Image.new('L', (nx, ny), 0); _dw = ImageDraw.Draw(_imw)
+for (_polys, _lev, _lab, _rp) in getattr(D, "LAKES", []):        # the big lakes feed lake-breeze storms
+    for _p in _polys:
+        _dw.polygon([((x - x0) / CS, (y1 - y) / CS) for x, y in _p], fill=255)
+water3 = np.array(_imw) > 127
+CL = climate6.compute(e3, l3, X3, Y3, ice3, inl3, CS, D.CENTER[1], log=log, water=water3)
+Pmm, T03 = CL["Pmm"], CL["T03"]
 lat3 = D.CENTER[1] + Y3 / 111.2
 alat = -lat3
-M_w = 0.55 + 0.45 * np.clip((alat - 28) / 12, 0, 1)   # westerly air: cool and stable over a cold current in the north, wet in the storm belt
-M_e = np.full_like(Y3, 1.0)                            # trades off a warm Indian Ocean
-M_n = np.full_like(Y3, 1.05)                           # summer monsoon air from the tropics
-step = CS / 3.0
-
-def march(angle, Mf, a=0.0025, b=0.0028):
-    rot = lambda q, o: ndimage.rotate(q, angle, reshape=True, order=o, mode="constant", cval=0)
-    E = rot(es, 1); Lm = rot(l3.astype(np.float32), 0) > 0.5; Im = rot(inl3.astype(np.float32), 0) > 0.5
-    M = rot(Mf, 1); M[M <= 0] = 0.8
-    out = np.zeros_like(E); m = M[:, 0].copy()
-    for i in range(E.shape[1]):
-        upv = np.clip((E[:, i] - E[:, i - 1]) / CS, 0, None) if i else 0
-        rain = np.where(Lm[:, i], m * (a + b * np.clip(upv - 5.0, 0, None) * np.clip(E[:, i] / 1400, 0.3, 1)) * step, 0)
-        rain = np.minimum(rain, m * 0.6)
-        m = m - rain
-        m = m + (M[:, i] - m) * np.where(Lm[:, i], 0.0, np.where(Im[:, i], 0.05, 0.08)) * step
-        out[:, i] = rain / step + np.where(Lm[:, i], 0.0009 * m, 0)
-    back = ndimage.rotate(out, -angle, reshape=True, order=1)
-    oy, ox = (back.shape[0] - ny) // 2, (back.shape[1] - nx) // 2
-    return back[oy:oy + ny, ox:ox + nx]
-
-ww = 0.14 + 0.86 * np.clip((alat - 30) / 9, 0, 1)      # westerlies: all year south of 39 S, winter storms only further north
-we = 0.25 + 0.75 * np.clip((36 - alat) / 9, 0, 1)      # south-east trades, strongest near the tropic
-wn = 0.12 + 0.88 * np.clip((36 - alat) / 8, 0, 1)      # summer monsoon from the north
-nf = np.clip((36 - alat) / 6, 0, 1)
-Pw = (march(-25, M_w) + march(0, M_w) + march(22, M_w)) / 3 * (1 - 0.4 * nf) + march(42, M_w) * 0.4 * nf
-Pe = (march(158, M_e) + march(180, M_e) + march(202, M_e)) / 3
-Pn = (march(90, M_n) + march(118, M_n) + march(140, M_n)) / 3
-Pmm = ndimage.gaussian_filter(ww * Pw + we * Pe + wn * Pn, 4.0 * 3 / CS) * 240000
-Pmm = np.where(l3, Pmm, 0).astype(np.float32)
-T03 = 23.5 - 0.6 * (alat - 23)
 log("climate")
 
 # ---------------------------------------------------------------- drainage: priority flood + precipitation-weighted flow
@@ -147,7 +123,7 @@ kp = np.zeros(n + 1, bool); kp[1:] = (sz * CS * CS >= _big) | _glac; lake = kp[l
 _pl = bas3 & l3 & ~ice3 & (filled - Hh > 12) & (Pmm < 300)          # the salt lake at the basin floor, and only the larger playas
 _lp, _np_ = ndimage.label(_pl)
 if _np_:
-    _ps = ndimage.sum(_pl, _lp, range(1, _np_ + 1)); _kp = np.zeros(_np_ + 1, bool); _kp[1:] = _ps * CS * CS >= 60
+    _ps = ndimage.sum(_pl, _lp, range(1, _np_ + 1)); _kp = np.zeros(_np_ + 1, bool); _kp[1:] = _ps * CS * CS >= 150
     lake |= _kp[_lp]
 log("drainage, max acc", int(acc.max()))
 
@@ -270,5 +246,6 @@ img = np.clip(img, 0, 255).astype(np.uint8)
 Image.fromarray(img).save(f"relief_{MODE}.webp", quality=84, method=5)
 Image.fromarray(img).resize((NX // 2, NY // 2), Image.LANCZOS).save(f"relief_{MODE}_small.png")
 np.savez_compressed(f"terrain_{MODE}.npz", H=H, land=land, ice=ice, P3=Pmm, acc=acc, X3=X3, Y3=Y3, T03=T03, recv=recv.astype(np.int32), lake=lake)
+np.savez_compressed(f"climate_{MODE}.npz", Pm=CL["Pm"].astype(np.float16), Tm=CL["Tm"].astype(np.float16), Ps=CL["Ps"], Pw=CL["Pw"], cont=CL["cont"], e3=e3.astype(np.float32), l3=l3, ice3=ice3, lake=lake, X3=X3, Y3=Y3, alat=CL["alat"], bas3=bas3)
 json.dump({"rivers": rivers}, open(f"hydro_{MODE}.json", "w"))
 log("image", img.shape)
