@@ -63,10 +63,11 @@ The climate model (`generator/climate6.py`) carries three wind systems across th
 - **South-east trades.** They blow off a warm ocean and water the east coast, mostly in summer.
 - **Summer monsoon.** It comes in from the north over the North Gulf and onto the plains.
 
-Temperature depends on latitude, height (6 °C cooler per 1,000 m) and distance from the sea, because seasons are bigger inland. Two ocean currents also play a part: a cold one up the west coast and a warm one down the east coast. The subtropical high dries the western interior. The big lakes set off summer storms around their shores. Summer runs from October to March.
+Temperature depends on latitude, height (6 °C cooler per 1,000 m) and distance from the sea, because seasons are bigger inland. Two ocean currents also play a part: a cold one up the west coast and a warm one down the east coast. In winter, polar air from the south sweeps up over the open southern plains and pools in the interior, far from the sea (`polar_winter` in `climate6.py`). This gives the heartland Central European winters: around 0 °C in July on the Breadbasket and in the Cradle lands, colder on the Copper hills. Coasts stay mild, the tropical north is spared, and the big lakes soften the cold on their shores, so the sheltered lake lowlands still have rice summers, like the Po valley. Inland summers run a little hotter. The subtropical high dries the western interior. The big lakes set off summer storms around their shores. Summer runs from October to March.
 
 Results:
-- **Temperate climates** cover about three-quarters of the land. The north and centre of the mainland get monsoon rain in summer and dry winters (Cwa, and Cwb on the uplands). The south of the mainland, the southern island and most islands are oceanic (Cfb).
+- **Temperate climates** cover about three-fifths of the land. The coasts of the north and centre get monsoon rain in summer and dry winters (Cwa, and Cwb on the uplands). The south of the mainland, the southern island and most islands are oceanic (Cfb).
+- **Continental climates** (D) cover about a fifth: the heartland's cold winters, hot summers on the plains and lakes (Dwa, Dfa) and warm ones on the uplands (Dwb, Dfb).
 - **Dry lands** cover about an eighth:
   - The desert basin is a cold desert (BWk) of under 200 mm a year, with salt pans.
   - It is ringed by steppe, which reaches the copper hills.

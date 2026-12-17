@@ -98,6 +98,26 @@ def _zonal_t(alat):
                      [27.0, 25.0, 22.8, 20.3, 17.4, 14.4, 11.4, 9.2, 7.2, 4.0, 0.5, -8.0, -15.0, -30.0, -45.0])
 
 
+def polar_winter(Tm, l3, lake, alat, CS, Wmax=18.0, Ssum=3.0):
+    """Cold winters in the heartland: in winter, polar air from the south sweeps up over the open southern plains and
+    pools in the interior, far from the sea. Coasts stay mild, the tropical north is spared, and the big lakes take the
+    edge off the cold on their shores (so rice still grows in the sheltered lake lowlands). Inland summers run a little
+    hotter. Strongest in midwinter (July), fading through the shoulder months."""
+    dist = ndimage.distance_transform_edt(l3 | lake).astype(np.float32) * CS
+    dl = ndimage.distance_transform_edt(~lake).astype(np.float32) * CS if lake.any() else np.full(l3.shape, 1e4, np.float32)
+    inl = np.clip(dist / 260, 0, 1) ** 0.8
+    lf = np.clip((alat - 22) / 6, 0, 1)
+    lakem = 1 - 0.4 * np.exp(-dl / 40)
+    damp = np.clip((Tm[6] + 2) / 10, 0, 1)                # places that are already very cold get little extra
+    W = np.where(l3, Wmax * inl * lf * lakem * damp, 0)
+    S = np.where(l3, Ssum * inl * lf, 0)
+    out = Tm.copy()
+    for m in range(12):
+        c = math.cos(2 * math.pi * (m - 0.55) / 12)
+        out[m] = Tm[m] - W * max(0.0, -c) ** 0.8 + S * max(0.0, c)
+    return out.astype(np.float32)
+
+
 def compute(e3, l3, X3, Y3, ice3, inl3, CS, center_lat, log=print, water=None):
     """Returns a dict: Pmm (annual rain, mm), T03 (annual mean reduced to sea level, C), and the monthly fields."""
     ny, nx = e3.shape
@@ -166,6 +186,7 @@ def compute(e3, l3, X3, Y3, ice3, inl3, CS, center_lat, log=print, water=None):
     elev = np.where(l3, e3, 0)
     T_ann = T_ann_sl - 6.0 * elev / 1000
     Tm = np.stack([T_ann + amp * math.cos(2 * math.pi * (m - 0.55) / 12) for m in range(12)]).astype(np.float32)
+    Tm = polar_winter(Tm, l3, water if water is not None else np.zeros_like(l3), alat, CS)
     if ice3 is not None and ice3.any():
         Tm[:, ice3] = np.minimum(Tm[:, ice3], -12)
     log("climate: temperature")

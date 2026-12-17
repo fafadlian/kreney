@@ -137,6 +137,9 @@ new = np.zeros(nxt + 1, np.int32)
 for k, i in enumerate(order, start=1):
     new[i] = k
 lab = new[lab]
+import os
+if os.environ.get('KEEP_LANDS'):                      # refresh traits only, keep the land borders and ids
+    lab = np.load('lands_main.npz')['lab'].astype(np.int32)
 
 # traits of each land
 sea = ~Z["l3"]
