@@ -50,6 +50,12 @@ The African plate is born at a spreading ridge in the south-west ocean and moves
 
 The regions everyone refers to (Lake country, Cradle lands, Breadbasket plains and so on) are drawn as one layer: `regions` in the GIS and `data/vectors/regions.geojson`. The atlas shows them on a labelled map. There are 18 regions: the 17 regions of the history table that lie on the map, plus the Northern Kreneyan Alps, which the table doesn't have yet. Each region grows from a few seed points in `generator/regions6.py`. Crossing high ground costs more, so borders follow mountain crests. Islands join the nearest region. To move a border, move a seed and rerun the script, or edit the polygon in QGIS. `history_key` matches the region's row in `history/09_regions_by_era.csv`, so the who-held-what snapshots can be joined to the map.
 
+## Base lands
+
+`generator/lands6.py` cuts every named region into small **base lands** of about 11,500 km² (345 on the main map, plus the far-south islands as one). Borders follow ridges, steep slopes and the biggest rivers; islands far from a big coast are their own lands or grouped with nearby islands. In the GIS they are the `lands` layer (`LDS-0001` …): each has its region, relief, setting (coast, inland, island), mean and top height, main climate and biome, rain, January and July temperature, and a one-line description. Most lands stay unnamed; name only those that matter.
+
+Regions, kingdoms per era, provinces and settlements are all built from lands: a border that splits a region is just a few lands assigned differently.
+
 ## Climate and biomes
 
 The climate model (`generator/climate6.py`) carries three wind systems across the terrain and lets each drop rain as it climbs:

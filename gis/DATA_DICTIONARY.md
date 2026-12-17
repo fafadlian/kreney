@@ -34,6 +34,7 @@ Every layer is stored in longitude/latitude (EPSG:4326) in `kreney.gpkg`. Every 
 | `named_points` | `PNT-` | Point | physical | Named places not yet drawn as areas: regions, capes, bays, passes, gates, landmarks. |
 | `tectonic_lines` | `TEC-` | LineString | physical | Plate boundaries: trenches, collision zones, rifts. |
 | `regions` | `REG-` | MultiPolygon | reference | Named working regions used across the project: the history, the climate notes and the population model. Not provinces. |
+| `lands` | `LDS-` | MultiPolygon | reference | Base lands: small units of about 11,500 km2 cut along ridges, big rivers and coasts. Regions, kingdoms, provinces and settlements are built from them. Most stay unnamed; name only those that matter. |
 | `climate_zones` | `CLZ-` | MultiPolygon | climate | Koppen-Geiger climate zones from the climate model, one feature per class. Southern-hemisphere seasons: summer is October to March. |
 | `biomes` | `BIO-` | MultiPolygon | climate | Natural biomes: the vegetation the land would carry with no farms or towns. One feature per connected area of 300 km2 or more, so each can be named. |
 | `climate_stations` | `CLS-` | Point | climate | Climate normals for a lowland spot in each key region: monthly temperature and rain. |
@@ -181,6 +182,29 @@ Named working regions used across the project: the history, the climate notes an
 | --- | --- | --- | --- |
 | `feature_type` | Type | `region_type` | Allowed values: see the region_type list. |
 | `history_key` | History table row |  | The region's row in history/09_regions_by_era.csv; empty if the table has none yet. |
+| `area_km2` | Area (km2) |  | Derived, equal-area. Refreshed by kgis.py refresh. |
+| `label_lon` | Label longitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
+| `label_lat` | Label latitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
+
+### lands
+
+Base lands: small units of about 11,500 km2 cut along ridges, big rivers and coasts. Regions, kingdoms, provinces and settlements are built from them. Most stay unnamed; name only those that matter. IDs look like `LDS-0001`. Geometry: MultiPolygon.
+
+| Field | Shown as | Allowed values | Meaning |
+| --- | --- | --- | --- |
+| `feature_type` | Relief | `land_relief` | Allowed values: see the land_relief list. |
+| `land_no` | Land number |  | Number from the generator (lands6), north to south within each region. |
+| `region_kid` | Region (ID) |  | kid of the working region the land belongs to. |
+| `region` | Region |  | Name of the working region. |
+| `setting` | Setting |  | coast, inland or island. |
+| `elev_mean_m` | Mean height (m) |  | Mean ground height. |
+| `elev_max_m` | Highest point (m) |  | Highest ground height. |
+| `koppen` | Main climate | `koppen_class` | Most common Koppen class. |
+| `biome` | Main biome | `biome_type` | Most common natural biome. |
+| `rain_mm` | Rain (mm a year) |  | Mean yearly rain. |
+| `temp_jan_c` | January (C) |  | Mean January temperature: midsummer. |
+| `temp_jul_c` | July (C) |  | Mean July temperature: midwinter. |
+| `description` | Description |  | Short generated summary of the land's traits. |
 | `area_km2` | Area (km2) |  | Derived, equal-area. Refreshed by kgis.py refresh. |
 | `label_lon` | Label longitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
 | `label_lat` | Label latitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
@@ -359,5 +383,6 @@ Draft regions behind the population table. Not provinces. IDs look like `ARG-000
 - **`ferry_kind`** (Ferry kind): passenger, vehicle, rail, freight
 - **`map_class`** (Map importance): major, minor
 - **`region_type`** (Kind of region): working region
+- **`land_relief`** (Relief of a base land): lowland, plateau, hills, highlands, mountains
 - **`koppen_class`** (Koppen-Geiger climate class): Af, Am, Aw, As, BWh, BWk, BSh, BSk, Csa, Csb, Csc, Cwa, Cwb, Cwc, Cfa, Cfb, Cfc, Dsa, Dsb, Dsc, Dsd, Dwa, Dwb, Dwc, Dwd, Dfa, Dfb, Dfc, Dfd, ET, EF
 - **`biome_type`** (Natural biome): Tropical moist forest, Mangrove and tidal wetland, Tropical savanna and dry forest, Subtropical moist forest, Open woodland, Mediterranean scrub and woodland, Grassland and steppe, Dry savanna and thorn scrub, Desert and semi-desert, Salt pans and playas, Temperate broadleaf and mixed forest, Temperate rainforest, Montane forest and shrubland, Alpine tundra and fell, Subantarctic tussock and peat, Ice and permanent snow

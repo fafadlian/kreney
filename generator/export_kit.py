@@ -9,7 +9,7 @@ from rasterio.transform import from_origin
 from rasterio.crs import CRS
 from pyproj import Transformer
 from scipy import ndimage
-from shapely.geometry import Polygon, LineString, Point, mapping, MultiPolygon
+from shapely.geometry import Polygon, LineString, Point, mapping, MultiPolygon, shape
 from shapely.ops import unary_union
 from skimage import measure
 import design6 as D
@@ -306,10 +306,41 @@ if _fs:
 n_rgn = write_geojson("regions", _rf, "Named working regions used across the project (history, climate, population). history_key joins to history/09_regions_by_era.csv.")
 print("regions", n_rgn)
 
+# base lands (lands6): the small units that regions, kingdoms, provinces and settlements are built from.
+# Labels are spread into the sea so the 3 km cells cover the 1.5 km coastline, polygonised with shared edges,
+# smoothed as one coverage (neighbours keep identical borders) and cut to the coastline minus lakes.
+import shapely
+from rasterio import features as _rfeat
+LBJ = json.load(open("lands.json")); LB = np.load("lands_main.npz")["lab"].astype(np.int32)
+_ii = ndimage.distance_transform_edt(LB == 0, return_distances=False, return_indices=True)
+LBF = LB[_ii[0], _ii[1]]
+_tr = from_origin(EXT3[0], EXT3[3], 3.0, 3.0)
+_pp = {}
+for _g, _v in _rfeat.shapes(LBF, transform=_tr):
+    _pp.setdefault(int(_v), []).append(shape(_g))
+_ids = sorted(_pp)
+_cov = shapely.coverage_simplify(np.array([unary_union(_pp[k]) for k in _ids]), 2.5)
+_landU = unary_union([g for g, p in land_feats if p["part"] != "plateau island"]).difference(unary_union([g for g, p in lake_feats]))
+_lf = []
+for k, cg in zip(_ids, _cov):
+    r = LBJ["lands"][k - 1]
+    g = cg.intersection(_landU)
+    _pl = [q for q in shapely.get_parts(g) if q.geom_type == "Polygon" and q.area > 0.05]
+    if not _pl:
+        continue
+    g = MultiPolygon(_pl)
+    _lf.append((g, dict(r, area_km2=round(g.area, -1))))
+if _fs:
+    g = unary_union(_fs)
+    _lf.append((g, {"id": len(LBJ["lands"]) + 1, "region": "Far-south plateau islands", "area_km2": round(g.area, -1),
+                    "relief": "highlands", "setting": "island", "description": "The far-south plateau islands toward Antarctica: cold, wet, windswept."}))
+n_lands = write_geojson("lands", _lf, "Base lands: small units (about 11,500 km2) that regions, kingdoms, provinces and settlements are built from. region = the working region the land belongs to.")
+print("lands", n_lands)
+
 print("land", n_land, "lakes", n_lake, "rivers", n_riv, "plates", n_pl, "sea", n_sea, "features", n_ft, "regions", n_rg)
 
 # ---------------------------------------------------------------- generator source and atlas files
-for f in ["noise.py", "design6.py", "gen6.py", "render6.py", "export6.py", "build_page6.py", "page_template6.html", "export_kit.py", "antarctica_rings.json", "climate6.py", "climate_maps6.py", "regions6.py", "regions_map6.py"]:
+for f in ["noise.py", "design6.py", "gen6.py", "render6.py", "export6.py", "build_page6.py", "page_template6.html", "export_kit.py", "antarctica_rings.json", "climate6.py", "climate_maps6.py", "regions6.py", "regions_map6.py", "lands6.py"]:
     shutil.copy(f, os.path.join(OUT, "generator", f))
 for f in ["index.html", "kreney.json", "kreney_relief.webp", "kreney_overview.webp", "kreney_density.webp", "kreney_climate.webp", "kreney_biomes.webp", "kreney_climographs.webp", "kreney_regions.webp", "land-hi.json", "land-lo.json"]:
     shutil.copy(os.path.join("../atlas", f), os.path.join(OUT, "atlas", f))

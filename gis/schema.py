@@ -46,6 +46,9 @@ DOMAINS = {
     "ferry_kind": ("Ferry kind", ["passenger", "vehicle", "rail", "freight"]),
     "map_class": ("Map importance", ["major", "minor"]),
     "region_type": ("Kind of region", [("working region", "A named region used across the project; not a province")]),
+    "land_relief": ("Relief of a base land", [("lowland", "Mostly below 300 m and flat"), ("plateau", "Raised but fairly flat"),
+                                              ("hills", "Rolling or broken ground"), ("highlands", "High ground, mostly above 700 m"),
+                                              ("mountains", "High ranges")]),
     "koppen_class": ("Koppen-Geiger climate class", [
         ("Af", "Tropical rainforest"),
         ("Am", "Tropical monsoon"),
@@ -205,6 +208,22 @@ LAYERS = {
                 ftype("region_type") + [
                     ("history_key", "str", None, "History table row", "The region's row in history/09_regions_by_era.csv; empty if the table has none yet."),
                 ] + AREA + LABEL_FIELDS, {"area", "label"}),
+    "lands": ("LDS", "MultiPolygon", "reference",
+              "Base lands: small units of about 11,500 km2 cut along ridges, big rivers and coasts. Regions, kingdoms, provinces and settlements are built from them. Most stay unnamed; name only those that matter.",
+              ftype("land_relief", "Relief") + [
+                  ("land_no", "int", None, "Land number", "Number from the generator (lands6), north to south within each region."),
+                  ("region_kid", "str", None, "Region (ID)", "kid of the working region the land belongs to."),
+                  ("region", "str", None, "Region", "Name of the working region."),
+                  ("setting", "str", None, "Setting", "coast, inland or island."),
+                  ("elev_mean_m", "real", None, "Mean height (m)", "Mean ground height."),
+                  ("elev_max_m", "real", None, "Highest point (m)", "Highest ground height."),
+                  ("koppen", "str", "koppen_class", "Main climate", "Most common Koppen class."),
+                  ("biome", "str", "biome_type", "Main biome", "Most common natural biome."),
+                  ("rain_mm", "real", None, "Rain (mm a year)", "Mean yearly rain."),
+                  ("temp_jan_c", "real", None, "January (C)", "Mean January temperature: midsummer."),
+                  ("temp_jul_c", "real", None, "July (C)", "Mean July temperature: midwinter."),
+                  ("description", "str", None, "Description", "Short generated summary of the land's traits."),
+              ] + AREA + LABEL_FIELDS, {"area", "label"}),
     # --- climate
     "climate_zones": ("CLZ", "MultiPolygon", "climate",
                       "Koppen-Geiger climate zones from the climate model, one feature per class. Southern-hemisphere seasons: summer is October to March.",

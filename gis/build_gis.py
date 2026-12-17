@@ -591,6 +591,26 @@ def main():
                  area_km2=area_km2(g), **label(g))
         recs.append((g, p))
     R["regions"] = recs
+    reg_kid = {p["name"]: p["kid"] for _, p in recs}
+
+    # ------------------------------------------------------------------ base lands (lands6 via export_kit)
+    lg = gpd.read_file(VEC / "lands.geojson")
+    recs = []
+    for i, (_, r) in enumerate(lg.sort_values("id").iterrows()):
+        g = r.geometry if r.geometry.geom_type == "MultiPolygon" else MultiPolygon([r.geometry])
+        if not g.is_valid:
+            g = g.buffer(0)
+            g = g if g.geom_type == "MultiPolygon" else MultiPolygon([g])
+        p = base("", None, source="lands6")
+        p.update(kid=kid("LDS", i + 1), feature_type=r["relief"], land_no=int(r["id"]), region=r["region"],
+                 region_kid=reg_kid.get(r["region"]), setting=r["setting"], description=r["description"],
+                 area_km2=area_km2(g), **label(g))
+        for f in ("elev_mean_m", "elev_max_m", "koppen", "biome", "rain_mm", "temp_jan_c", "temp_jul_c"):
+            v = r.get(f)
+            p[f] = None if v is None or (isinstance(v, float) and np.isnan(v)) else v
+        recs.append((g, p))
+    R["lands"] = recs
+    print("lands", len(recs))
 
     # ------------------------------------------------------------------ climate (climate6 / climate_maps6 via export_kit)
     cz = gpd.read_file(VEC / "climate_zones.geojson")
