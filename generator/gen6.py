@@ -110,7 +110,7 @@ def cone(x, y, h, r, crater=True):
     return out
 
 # ---------------------------------------------------------------- 1. crust from the organic outlines
-P = [Perlin(500 + k) for k in range(18)]
+P = [Perlin(500 + k) for k in range(26)]
 main = raster([D.MAIN]) & ~raster([D.INLAND_SEA])
 # the strait sea is the third arm of the rift: basins, narrows and side gulfs, drawn as ribbons along a spine
 sp = np.array([p[:2] for p in D.STRAIT_SPINE_KM], float)
@@ -229,7 +229,8 @@ def crooked_poly(cx, cy, L, W, brg, seed):
         pts.append((cx + u * ux + v * vx, cy + u * uy + v * vy))
     return pts
 big_polys = [crooked_poly(c[0], c[1], c[2], c[3], c[4], 900 + i) for i, c in enumerate(getattr(D, "BIG_ISLANDS", []))]
-coast_isles = raster([ell_poly(*c[:5], seed=40 + i) for i, c in enumerate(D.ISLANDS[9:])] + [b[0] for b in block_shapes] + shield_polys + big_polys, smooth=False)
+fjord_polys = [crooked_poly(c[0], c[1], c[2], c[3], c[4], 700 + i) for i, c in enumerate(getattr(D, "FJORD_ISLANDS", []))]
+coast_isles = raster([crooked_poly(c[0], c[1], c[2], c[3], c[4], 40 + i) for i, c in enumerate(D.ISLANDS[9:])] + [b[0] for b in block_shapes] + shield_polys + big_polys + fjord_polys, smooth=False)
 # natural islands: an elongated core broken up by noise, so no two look alike and none is an oval
 _n1 = fbm(P[12], X, Y, 22, 4, offset=3.3); _n2 = fbm(P[13], X, Y, 7, 3, offset=1.1)
 nat_isles = np.zeros_like(main); nat_relief = np.zeros_like(X)
@@ -279,7 +280,16 @@ log("crust")
 
 # ---------------------------------------------------------------- 2. tectonic features
 rid = ridged(P[2], Xw, Yw, 95, octaves_for(95 / 2 ** 5) if RES > 1.5 else 6, gain=0.55)
+fjord_spines = []
+for (cx, cy, L, W, b, h) in getattr(D, "FJORD_ISLANDS", []):      # jagged glaciated spines, a little off-centre
+    t = math.radians(b); ux, uy = math.sin(t), math.cos(t); vx, vy = -uy, ux
+    fjord_spines.append([(cx - 0.4 * L * ux + 0.08 * W * vx, cy - 0.4 * L * uy + 0.08 * W * vy, h * 0.55, W * 0.3),
+                         (cx - 0.12 * L * ux - 0.06 * W * vx, cy - 0.12 * L * uy - 0.06 * W * vy, h, W * 0.38),
+                         (cx + 0.18 * L * ux + 0.05 * W * vx, cy + 0.18 * L * uy + 0.05 * W * vy, h * 0.85, W * 0.36),
+                         (cx + 0.42 * L * ux, cy + 0.42 * L * uy, h * 0.5, W * 0.28)])
 spine = ridge_env(D.SPINES[0]) * (0.12 + 1.05 * rid ** 1.4)
+if fjord_spines:                                                  # the fjord ranges stay high: glaciers carved them, they did not wear them down
+    spine = np.maximum(spine, np.maximum.reduce([ridge_env(c) for c in fjord_spines]) * (0.4 + 0.85 * rid ** 1.2))
 old_arm = ridge_env(D.SPINES[1]) * (0.55 + 0.6 * fbm(P[9], Xw, Yw, 40, 4, offset=3.7))      # old belt: rounded, worn
 blocks = np.zeros_like(X)
 for ch in D.NW_BLOCKS:                                  # tilted basement blocks: steep west face, gentle east slope
@@ -386,6 +396,47 @@ grain = (170 * ridged(P[12], Xw, Yw, 160, 4) - 40) * inland
 pl = fbm(P[13], Xw, Yw, 650, 3)
 steps = (240 / (1 + np.exp(-(pl - 0.10) / 0.018)) + 160 / (1 + np.exp(-(pl - 0.32) / 0.02))) * inland
 relief = relief + grain + steps
+# v7.5: more relief on the big plains -------------------------------------------------------------------------
+def _zone(lst, fall=1.0):
+    z = np.zeros_like(X)
+    for (zx, zy, zr) in lst:
+        z = np.maximum(z, np.exp(-((X - zx) ** 2 + (Y - zy) ** 2) / (2 * (zr / 1.4) ** 2)))
+    return z
+flat_z = _zone(getattr(D, "FLAT_ZONES", []))
+landin = np.clip(sdw / 25, 0, 1)
+# rolling hill country almost everywhere: some regions hilly, others plain, never one flat sheet
+hilly = np.clip(0.45 + 1.3 * fbm(P[14], Xw, Yw, 480, 2, offset=8.4), 0, 1.3)
+roll = (330 * (ridged(P[15], Xw, Yw, 75, 5) - 0.38) + 120 * fbm(P[15], Xw, Yw, 22, 3, offset=1.4)) * hilly * landin * (1 - 0.8 * flat_z)
+relief = relief + roll
+# southern island: the rift escarpment, its plateau sloping gently away to the south
+if hasattr(D, "SOUTH_ESCARP"):
+    _el, _eh = D.SOUTH_ESCARP
+    _ep = catmull([tuple(p) for p in _el], closed=False, step=3)
+    _et = cKDTree(_ep); _ed, _ei = _et.query(np.stack([Xw.ravel(), Yw.ravel()], 1), workers=-1)
+    _ed = _ed.reshape(X.shape); _ei = _ei.reshape(X.shape)
+    _tg = np.gradient(_ep, axis=0); _tg /= np.linalg.norm(_tg, axis=1, keepdims=True)
+    _side = (Xw - _ep[_ei, 0]) * _tg[_ei, 1] - (Yw - _ep[_ei, 1]) * _tg[_ei, 0]     # > 0 south of the line (right of travel)
+    _behind = np.where(_side > 0, _ed, -_ed)
+    _behind = _behind + 28 * fbm(P[18], Xw, Yw, 70, 3, offset=2.2) + 9 * fbm(P[18], Xw, Yw, 16, 2, offset=7.1)   # embayed, ragged edge
+    _eh_v = _eh * np.clip(0.55 + 0.9 * fbm(P[19], Xw, Yw, 260, 2, offset=4.4), 0.3, 1.2)
+    esc = _eh_v * (1 / (1 + np.exp(-(_behind - 4) / 6))) * np.exp(-np.clip(_behind, 0, None) / 190)
+    _gul = np.clip(1 - np.abs(fbm(P[20], Xw * 0.45, Yw, 18, 3, offset=1.7)) / 0.07, 0, 1)                   # gorges cut back into the edge
+    esc *= (0.7 + 0.45 * ridged(P[16], Xw, Yw, 35, 4)) * (1 - 0.75 * _gul * np.exp(-np.clip(_behind, 0, None) / 45)) * raster([D.SECOND]) * landin
+    relief = relief + esc
+# basalt plateau: stacked lava sheets give a stepped landscape
+for (tx, ty, tr, th) in getattr(D, "TRAPS", []):
+    _r = np.hypot(Xw - tx, Yw - ty) / tr * (1 + 0.3 * fbm(P[25], Xw, Yw, 80, 3, offset=0.9)) + 0.12 * fbm(P[25], Xw, Yw, 22, 2, offset=5.2)   # ragged lava-sheet edges
+    tr_h = th * np.clip(1 - np.clip(_r, 0, None) ** 2.5, 0, 1) * (0.8 + 0.3 * fbm(P[17], Xw, Yw, 90, 2, offset=3.3))
+    tr_h = np.floor(tr_h / 140) * 140 + 0.35 * (tr_h % 140)                   # the traps' steps
+    relief = relief + tr_h * landin
+# old shield country: inselbergs, steep domes of hard rock standing out of the rolling plain
+_rng_i = np.random.default_rng(55)
+for (zx, zy, zr) in getattr(D, "SHIELD_ZONES", []):
+    for _ in range(26):
+        a_ = _rng_i.uniform(0, 2 * math.pi); d_ = zr * math.sqrt(_rng_i.uniform(0, 1))
+        ix, iy = zx + d_ * math.cos(a_), zy + d_ * math.sin(a_)
+        rr = _rng_i.uniform(3, 9); hh = _rng_i.uniform(250, 700)
+        relief = np.maximum(relief, relief + cone(ix, iy, hh, rr, crater=False) * landin)
 macro = 95 * fbm(P[8], Xw, Yw, 320, 3)
 detail = fbm(P[9], Xw, Yw, 60, octaves_for(60 / 2 ** 6) if RES > 1.5 else 7, gain=0.55)
 # sea floor: broad shelves on the quiet margins, narrow ones beside the trenches, deep ocean beyond, trenches deepest
@@ -465,6 +516,23 @@ if getattr(D, "SOUND_POLYS", None):                       # sounds: drowned vall
                                     [(y1 - Yw) / RES - 0.5, (Xw - x0) / RES - 0.5], order=1, mode="nearest")
     _s_in = _s_in + 2.5 * fbm(P[16], Xw, Yw, 10, 3, offset=3.9)
     H = np.where(_s_in > 0, np.minimum(H, -8 - 220 * np.tanh(_s_in / 7)), H)
+# v7.5: fjord country.  Glaciers cut a lattice of deep channels across and along the drowned chain, breaking it
+# into crooked islands; skerries fringe the outer coast.
+if fjord_polys:
+    _fm = raster(fjord_polys, smooth=False)
+    _fd = ndimage.distance_transform_edt(~_fm).astype(np.float32) * RES
+    _fz = np.clip(1 - (_fd - 6) / 14, 0, 1) * np.clip((H + 120) / 80, 0, 1)
+    _t = math.radians(122); _u = Xw * math.sin(_t) + Yw * math.cos(_t); _v = -Xw * math.cos(_t) + Yw * math.sin(_t)
+    _wu = _u + 14 * fbm(P[21], Xw, Yw, 40, 3, offset=0.6); _wv = _v + 14 * fbm(P[21], Xw, Yw, 40, 3, offset=3.1)
+    _c1 = np.abs(fbm(P[22], _wu * 2.0, _wv * 0.5, 140, 3, offset=1.1))     # fjords running across the chain
+    _c2 = np.abs(fbm(P[23], _wu * 0.35, _wv * 2.0, 240, 2, offset=2.9))     # sounds running along it
+    _fin = ndimage.distance_transform_edt(_fm).astype(np.float32) * RES       # depth inside the island
+    _t1 = 0.12 * np.clip(1 - _fin / 45, 0.2, 1)                                # fjords wide at the mouth, narrowing inland
+    _cut = np.maximum(np.clip(1 - _c1 / _t1, 0, 1), np.clip(1 - _c2 / 0.03, 0, 1) * np.clip((1100 - H) / 600, 0, 1)) ** 0.7     # along-channels keep off the crest
+    H = np.where((_cut > 0.05) & (_fz > 0), np.minimum(H, H * (1 - _fz * _cut) + _fz * _cut * (-30 - 380 * _cut)), H)
+    _sk = (fbm(P[24], Xw, Yw, 5, 2, offset=6.6) > 0.32) & (H < 0) & (H > -120) & (_fd < 22) & (_fd > 1)
+    H = np.where(_sk, 3 + 25 * np.clip(fbm(P[24], Xw, Yw, 2, 2), 0, None), H)
+    log("fjords")
 # the natural islands are stamped in place (unwarped), with a shallow skirt around them
 nat_d = ndimage.distance_transform_edt(~nat_isles).astype(np.float32) * RES
 H = np.where(nat_isles, np.maximum(H, 4 + nat_relief * (0.55 + 0.6 * ridged(P[6], Xw, Yw, 25, 4))),

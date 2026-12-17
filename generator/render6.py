@@ -148,6 +148,10 @@ log("drainage, max acc", int(acc.max()))
 
 # ---------------------------------------------------------------- valleys: rivers cut into the land (gives natural drainage relief)
 inc = np.where(l3 & ~ice3, 15 * np.log1p(acc / 3.0), 0) * np.clip(1 - (filled - Hh) / 6, 0, 1) * np.clip(Pmm / 550, 0.12, 1)
+_cz = np.zeros_like(X3)
+for (zx, zy, zr) in getattr(D, "CANYONS", []):                 # canyon country: rivers cut far deeper
+    _cz = np.maximum(_cz, np.exp(-((X3 - zx) ** 2 + (Y3 - zy) ** 2) / (2 * (zr / 1.4) ** 2)))
+inc = inc * (1 + 3.0 * _cz) + np.where(l3 & ~ice3, 9 * np.log1p(acc / 3.0), 0) * np.clip(1 - (filled - Hh) / 6, 0, 1)   # every river cuts a valley
 inc = ndimage.gaussian_filter(inc, 0.8)
 def up(a, order=1):
     z = ndimage.zoom(a.astype(np.float32), F, order=order) if F > 1 else a.astype(np.float32)

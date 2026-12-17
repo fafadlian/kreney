@@ -203,17 +203,17 @@ DROWN_SPARE = [k(p) + (75.0,) for p in [(1480,122),(1520,105),(1505,148),(1472,1
 # sounds: long drowned valleys and fault troughs cutting deep into the coasts (spine from the sea inward:
 # px, py, width right km, width left km)
 SOUNDS = [
- [(660,190, 9, 9), (662,222, 8, 7), (664,252, 6, 6), (668,280, 3, 3)],                         # north-west lobe, between blocks
- [(1098,706, 9, 8), (1104,682, 8, 9), (1100,658, 6, 6), (1108,638, 3, 3)],                      # south coast, west of the lakes
- [(1220,256, 10, 9), (1224,280, 9, 8), (1220,302, 6, 6), (1224,320, 3, 3)],                     # north coast
- [(1330,1008, 11, 10), (1336,1036, 9, 10), (1344,1062, 7, 6), (1346,1088, 3, 3)],               # southern island, north coast
- [(1700,978, 10, 10), (1696,1004, 8, 9), (1690,1032, 6, 6), (1692,1062, 3, 3)],
- [(1528,1282, 10, 11), (1522,1256, 9, 8), (1524,1230, 6, 6), (1520,1206, 3, 3)],               # southern island, south coast
- [(1918,1182, 10, 10), (1896,1186, 9, 9), (1872,1182, 6, 6), (1846,1190, 3, 3)],               # southern island, east coast
+ [(660,190, 9, 9), (668,214, 8, 7), (658,240, 7, 6), (666,262, 5, 5), (660,284, 3, 3)],               # north-west lobe, between blocks
+ [(1098,706, 9, 8), (1092,686, 8, 9), (1104,668, 6, 6), (1096,650, 5, 4), (1106,632, 3, 3)],          # south coast, west of the lakes
+ [(1220,256, 10, 9), (1230,276, 9, 8), (1218,296, 7, 6), (1228,314, 5, 4), (1220,332, 3, 3)],         # north coast
+ [(1330,1008, 11, 10), (1342,1030, 9, 10), (1332,1052, 7, 6), (1346,1072, 5, 4), (1338,1094, 3, 3)],  # southern island, north coast
+ [(1700,978, 10, 10), (1690,1000, 8, 9), (1702,1022, 7, 6), (1688,1044, 5, 4), (1696,1066, 3, 3)],
+ [(1528,1282, 10, 11), (1516,1262, 9, 8), (1528,1242, 7, 6), (1514,1222, 5, 4), (1522,1200, 3, 3)],   # southern island, south coast
+ [(1918,1182, 10, 10), (1898,1192, 9, 9), (1878,1178, 7, 6), (1858,1190, 5, 4), (1838,1180, 3, 3)],   # southern island, east coast
 ]
 SOUND_POLYS, SOUND_SPINES = [], []
 for i, sd_ in enumerate(SOUNDS):
-    q_, s_ = ribbon(sd_, caps=(False, True), wob=0.35, seed=60 + i, scale=35.0, wob_km=2.0)
+    q_, s_ = ribbon(sd_, caps=(False, True), wob=0.5, seed=60 + i, scale=25.0, wob_km=4.0)
     SOUND_POLYS += q_; SOUND_SPINES.append(s_)
 
 SECOND = K([
@@ -235,9 +235,12 @@ ISLANDS = KI([
  (1855,832, 210, 90,100,1800),
  (1120,800,  80, 55,160, 400),    # small island in the southern bay
  (575,810,  170, 80,160, 800),    # off the south-west lobe
- (855,1032, 640,230,122,2600),    # big south-west island A
- (980,1000, 340,135,130,1500),    # island B
- (1078,1196,600,200,115,2400),    # island C
+])
+# v7.5: the fjord islands, the drowned end of the Alps, are a broken mountain chain: crooked islands split by
+# channels, each with a jagged glaciated spine.  (px, py, length km, width km, bearing, spine height m)
+FJORD_ISLANDS = KI([
+ (790,995,  300,150,125,2600), (930,1080, 290,140,122,2300), (1000,1000,250,105,132,1500),
+ (1035,1172,300,150,116,2400), (1168,1228,250,120,112,1900), (700,968, 90,45,128, 900),
 ])
 # ---------------------------------------------------------------------------------------------------- v7 plate story
 # Three plates.  The African plate (west and south-west ocean) is born at a spreading ridge to the south-west and moves
@@ -326,6 +329,20 @@ SOUTH_SPURS = [KR([(1440,1134,2200,50),(1462,1180,1400,40),(1470,1228,700,30)]),
                KR([(1360,1150,1500,40),(1335,1102,900,32)])]
 NE_RANGE = KR([(1820,842,2300,54),(1900,816,2900,60),(1990,810,2600,56),(2050,826,1700,40)])
 HOTSPOT = k((1650,1262)) + (2900, 36)
+
+# ---- v7.5: more relief on the big plains
+# southern island: its north edge, facing the rift, was lifted into a great escarpment (line inland of the coast,
+# from west to east; height of the plateau behind it m)
+SOUTH_ESCARP = (K([(1060,1000),(1150,994),(1220,1014),(1300,1032),(1420,1064),(1540,1060),(1620,1036),(1700,1012),
+                   (1770,992),(1840,980),(1890,962)]), 1500.0)
+# a basalt plateau of old lava sheets around the southern hotspot, cut by canyons (x, y, radius km, height m)
+TRAPS = [k((1640,1250)) + (260.0, 900.0)]
+# canyon zones: rivers cut much deeper here (x, y, radius km)
+CANYONS = [k((1640,1250)) + (280.0,), k((1450,1080)) + (220.0,), k((1750,1040)) + (180.0,)]
+# old shield country: rolling hills with steep rock domes (inselbergs) standing out of the plain
+SHIELD_ZONES = [k((1150,1080)) + (170.0,), k((1480,1220)) + (150.0,), k((1860,1060)) + (140.0,)]
+# plains that stay flat (farmland of the sketch): breadbasket (7) and cradle lands (5); (x, y, radius km)
+FLAT_ZONES = [k((890,470)) + (260.0,), k((1205,540)) + (190.0,)]
 
 # closed desert basin (6): a high basin floor with a salt lake at its lowest point
 BASIN = K([(720,660),(800,655),(900,668),(990,695),(1030,740),(1000,795),(930,770),(860,770),(780,750),(735,720)])
