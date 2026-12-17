@@ -215,10 +215,12 @@ ISLANDS = KI([
 # hotspot chain on the African plate (it used to be drawn as a volcanic arc): the plate moves north-east over a
 # fixed hotspot, so the active shield is at the south-west end and the islands get older, lower and more worn
 # toward the trench.  (px, py, radius km, height m, status)
-HOT_CHAIN = [(325,1165, 70, 2800, "active"), (420,1178, 24, 800, "extinct"), (442,1108, 40, 1900, "extinct"),
-             (500,1058, 30, 1300, "extinct"), (560,1058, 24, 1000, "extinct"), (586,968, 20, 650, "extinct")]
+HOT_CHAIN = [(325,1165, 70, 2800, "active"), (420,1178, 30, 1500, "extinct"), (442,1108, 24, 900, "extinct"),
+             (500,1058, 17, 420, "extinct")]
+# further along the track the old shields have sunk: a coral atoll on the last one near sea level, then guyots
+ATOLLS = [k((560,1058)) + (12.0,)]                                     # (x, y, ring radius km)
 HOT_CHAIN = [k(p[:2]) + (p[2] * SC, p[3], p[4]) for p in HOT_CHAIN]
-HOT_SEAMOUNTS = KI([(612,930,2600,30), (372,1170,2200,26)])          # drowned: one at the trench, one between shields
+HOT_SEAMOUNTS = KI([(612,930,2600,30), (586,968,2500,26), (372,1170,2200,26)])   # drowned: two near the trench, one between shields
 ARC_ISLANDS = []
 ARC_LINE = K([(325,1165),(420,1178),(442,1108),(500,1058),(560,1058),(586,968),(612,930)])   # the hotspot track
 # volcanic arc of the south-west trench, on the south-west islands (overriding plate), 200-280 km behind the trench
@@ -269,7 +271,15 @@ BELT_RIDGES = []
 # mountains -------------------------------------------------------------------------------------------
 SPINES = [KR([(598,300,1600,60),(605,360,2600,80),(615,430,3700,100),(628,520,4700,112),(650,610,5300,118),
               (668,700,4500,106),(688,780,3300,90),(702,835,2100,70)]),            # western Alps (2)
-          KR([(680,600,4000,96),(760,612,4500,100),(850,632,4300,96),(940,650,3700,86),(1030,680,2700,70),(1085,700,1500,50)])]  # eastern arm
+          KR([(690,603,1500,80),(760,612,2200,90),(850,632,2500,90),(940,650,2200,80),(1030,680,1600,64),(1085,700,900,46)])]  # eastern arm
+# the eastern arm is NOT part of the volcanic range: it is an old collision belt (the desert-basin block was welded on
+# long ago), worn down to rounded ridges.  gen6 builds it smooth and low, with the hills, not with the jagged spine.
+# north-west lobe: the sinking plate runs flat beneath it, so there are no volcanoes; instead the crust has broken into
+# blocks of old basement pushed up along faults, steep on the west face and gently tilted to the east, with flat
+# basins between them.  (KR chains: crest from north to south end, height m, half-width km)
+NW_BLOCKS = [KR([(592,240,2600,15),(606,318,2600,15)]), KR([(626,214,3400,20),(652,330,3400,20)]),
+             KR([(672,250,2300,15),(688,318,2300,15)]), KR([(700,206,2000,13),(722,262,2000,13)]),
+             KR([(742,238,1700,12),(756,300,1700,12)])]
 SPINE_VOLCANOES = KI([(606,380,3600,30),(620,470,4200,32),(640,560,4700,34),(662,660,4300,32),(690,760,3500,28)])
 EAST_HILLS = KR([(1468,205,1100,50),(1525,320,1500,58),(1592,430,1400,54),(1650,530,1250,48),(1698,630,1000,40),(1718,715,700,30)])
 NORTH_HILLS = [KR([(690,225,1200,60),(760,215,900,50)]), KR([(1150,262,700,52),(1260,282,600,46)]),

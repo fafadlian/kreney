@@ -412,9 +412,9 @@ def main():
     RANGES = [
         ("Northern Kreneyan Alps", "agreed", "mountain range", [D.SPINES[0], D.SPINES[1]], None, 2,
          "The western spine and its eastern arm."),
-        ("", None, "mountain range", [D.SPINES[1]], 0, None, "Eastern arm of the Alps, toward the desert basin."),
+        ("", None, "mountain range", [D.SPINES[1][1:]], 0, None, "Eastern arm of the Alps along the desert basin: an old, worn-down collision belt, not volcanic."),
         ("", None, "hills", [D.EAST_HILLS], None, None, "Eastern hills along the Inland Sea side."),
-        ("", None, "hills", [D.NORTH_HILLS[0]], None, None, "North-west hills."),
+        ("", None, "mountain range", D.NW_BLOCKS, None, None, "North-west basement ranges: blocks pushed up above a flat-lying slab, steep west faces, no volcanoes."),
         ("", None, "hills", [D.NORTH_HILLS[1]], None, None, "Hills south of the North Gulf."),
         ("", None, "hills", [D.NORTH_HILLS[2]], None, None, "Northern coastal hills."),
         ("", None, "mountain range", [D.INTERIOR_HILLS[0]], None, None, "Southern and eastern rim of the desert basin."),
@@ -525,6 +525,10 @@ def main():
     for _, r in feats[feats.kind.str.startswith("strait ")].iterrows():
         p = base(source="design6", notes=r["name"].replace(" (working name)", "") + " (descriptive label, not a name). " + r.note)
         p.update(feature_type=st_type[r.kind.split(" ", 1)[1]])
+        recs.append((r.geometry, p))
+    for _, r in feats[feats.kind == "atoll"].iterrows():
+        p = base(source="design6", notes="Atoll (descriptive label, not a name). " + r.note)
+        p.update(feature_type="island")
         recs.append((r.geometry, p))
     pb = gpd.read_file(VEC / "plate_boundaries.geojson")
     for _, r in pb[pb.geometry.geom_type == "Point"].iterrows():

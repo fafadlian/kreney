@@ -204,10 +204,12 @@ for i, c in enumerate(D.BLOCK_SLIVERS):
     block_shapes.append((pts, c[0], c[1], c[2], c[3], c[4], t_, n_))
 shield_polys = []
 for i, (hx, hy, hr, hh, st) in enumerate(D.HOT_CHAIN):
-    shield_polys.append(ell_poly(hx, hy, 2.1 * hr, 1.8 * hr, 37 * i, seed=60 + i))
+    f_ = (1.6, 1.4) if st == "active" else (1.25, 1.1)       # the land base hugs the cone: no stray shallow banks
+    shield_polys.append(ell_poly(hx, hy, f_[0] * hr, f_[1] * hr, 37 * i, seed=60 + i))
 for i, (vx, vy, vh, vr, st) in enumerate(D.RIFT_VOLCANOES):
     vx, vy = D.k((vx, vy))
     shield_polys.append(ell_poly(vx, vy, 1.5 * vr, 1.3 * vr, 50 * i, seed=80 + i))
+hot_m = raster(shield_polys[:len(D.HOT_CHAIN)], smooth=False)
 coast_isles = raster([ell_poly(*c[:5], seed=40 + i) for i, c in enumerate(D.ISLANDS[9:])] + [b[0] for b in block_shapes] + shield_polys, smooth=False)
 # natural islands: an elongated core broken up by noise, so no two look alike and none is an oval
 _n1 = fbm(P[12], X, Y, 22, 4, offset=3.3); _n2 = fbm(P[13], X, Y, 7, 3, offset=1.1)
@@ -241,13 +243,16 @@ sd = (ndimage.distance_transform_edt(base) - ndimage.distance_transform_edt(~bas
 _dsp = cKDTree(sp).query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1)[0].reshape(X.shape).astype(np.float32)
 protect = 1 - 0.85 * np.exp(-(_dsp / 110) ** 2)          # the strait sea keeps its course
 cprot = 1 - 0.45 * np.exp(-(_dsp / 80) ** 2)            # but its shores still get bays and capes
+_dhot = cKDTree(np.array([h[:2] for h in D.HOT_CHAIN])).query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1)[0].reshape(X.shape)
+hprot = (1 - 0.95 * np.exp(-(_dhot / 120) ** 2)).astype(np.float32)   # hotspot islands: no warp, so their base stays under the cones
+protect = protect * hprot
 rough = 1 - 0.25 * np.exp(-(_dsp / 90) ** 2)
 wx = (75 * fbm(P[0], X, Y, 520, 3) + 26 * fbm(P[0], X, Y, 140, 3, offset=7.7)) * protect
 wy = (75 * fbm(P[1], X, Y, 520, 3, offset=3.3) + 26 * fbm(P[1], X, Y, 140, 3, offset=1.9)) * protect
 Xw, Yw = X + wx, Y + wy
 ctype = np.clip(0.55 + 1.3 * fbm(P[11], X, Y, 420, 2, offset=2.9), 0.12, 1.35)          # indented here, smooth beach coast there
-cwx = (38 * fbm(P[12], X, Y, 60, 3, offset=8.1) + 10 * fbm(P[12], X, Y, 17, 3, offset=4.4)) * ctype * np.maximum(protect, cprot)
-cwy = (38 * fbm(P[13], X, Y, 60, 3, offset=2.6) + 10 * fbm(P[13], X, Y, 17, 3, offset=9.2)) * ctype * np.maximum(protect, cprot)
+cwx = (38 * fbm(P[12], X, Y, 60, 3, offset=8.1) + 10 * fbm(P[12], X, Y, 17, 3, offset=4.4)) * ctype * np.maximum(protect, cprot) * hprot
+cwy = (38 * fbm(P[13], X, Y, 60, 3, offset=2.6) + 10 * fbm(P[13], X, Y, 17, 3, offset=9.2)) * ctype * np.maximum(protect, cprot) * hprot
 sdw = ndimage.map_coordinates(sd, [(y1 - Yw - cwy) / RES - 0.5, (Xw + cwx - x0) / RES - 0.5], order=1, mode="nearest").astype(np.float32)
 crust = 390 * np.tanh(sdw / 115)
 deep = -(380 + 2700 * (1 - np.exp(-np.clip(-sdw - 120, 0, None) / 260)))
@@ -255,8 +260,21 @@ log("crust")
 
 # ---------------------------------------------------------------- 2. tectonic features
 rid = ridged(P[2], Xw, Yw, 95, octaves_for(95 / 2 ** 5) if RES > 1.5 else 6, gain=0.55)
-spine = np.maximum.reduce([ridge_env(c) for c in D.SPINES]) * (0.12 + 1.05 * rid ** 1.4)
-hills = np.maximum.reduce([ridge_env(D.EAST_HILLS), ridge_env(D.SOUTH_RANGE), ridge_env(D.SOUTH_RANGE_B), ridge_env(D.NE_RANGE)] + [ridge_env(c) for c in D.NORTH_HILLS + D.INTERIOR_HILLS + D.SOUTH_SPURS])
+spine = ridge_env(D.SPINES[0]) * (0.12 + 1.05 * rid ** 1.4)
+old_arm = ridge_env(D.SPINES[1]) * (0.55 + 0.6 * fbm(P[9], Xw, Yw, 40, 4, offset=3.7))      # old belt: rounded, worn
+blocks = np.zeros_like(X)
+for ch in D.NW_BLOCKS:                                  # tilted basement blocks: steep west face, gentle east slope
+    (ax_, ay_, h_, w_), (bx_, by_) = ch[0], ch[1][:2]
+    L_ = math.hypot(bx_ - ax_, by_ - ay_); tx_, ty_ = (bx_ - ax_) / L_, (by_ - ay_) / L_
+    nx_, ny_ = -ty_, tx_
+    if nx_ < 0:
+        nx_, ny_ = -nx_, -ny_                           # across the block, pointing east
+    W_ = 2 * w_
+    u_ = (Xw - ax_) * tx_ + (Yw - ay_) * ty_; v_ = (Xw - ax_) * nx_ + (Yw - ay_) * ny_
+    along = np.clip(np.minimum(u_, L_ - u_) / (0.3 * L_), 0, 1) ** 0.7
+    across = np.where(v_ < 0, np.exp(-(np.clip(-v_, 0, None) / (0.16 * W_)) ** 2), np.clip(1 - v_ / W_, 0, 1) ** 1.3)
+    blocks = np.maximum(blocks, h_ * along * across * (0.6 + 0.5 * ridged(P[6], Xw, Yw, 18, 4)))
+hills = np.maximum.reduce([ridge_env(D.EAST_HILLS), ridge_env(D.SOUTH_RANGE), ridge_env(D.SOUTH_RANGE_B), ridge_env(D.NE_RANGE), old_arm, blocks] + [ridge_env(c) for c in D.NORTH_HILLS[1:] + D.INTERIOR_HILLS + D.SOUTH_SPURS])
 hills = hills * (0.35 + 0.8 * ridged(P[3], Xw, Yw, 70, 5))
 
 # fold belt in (s, n) coordinates along its curved axis
@@ -377,6 +395,10 @@ _n = len(D.ARC_LINE)
 swell = np.clip(ridge_env([(x, y, 1.0 - 0.55 * i / max(1, _n - 1), 150) for i, (x, y) in enumerate(D.ARC_LINE)]), 0, 1)
 SWf = (185 - 145 * np.exp(-(d_tr / 260) ** 2)) * np.clip(0.95 + 1.1 * fbm(P[17], X, Y, 520, 3), 0.35, 1.7)
 SWf = SWf * (1 - 0.8 * np.clip(swell * 1.5, 0, 1))                         # volcanic islands have narrow shelves
+_nh = ndimage.binary_dilation(main | second | coast_isles, iterations=1) & ~ndimage.binary_dilation(hot_m, iterations=int(25 / RES) + 1)
+_d_nh = ndimage.distance_transform_edt(~_nh).astype(np.float32) * RES
+_d_nh = ndimage.map_coordinates(_d_nh, [(y1 - Yw - cwy) / RES - 0.5, (Xw + cwx - x0) / RES - 0.5], order=1, mode="nearest").astype(np.float32)   # warped like the coast
+SWf = SWf * (0.06 + 0.94 * np.exp(-(np.clip(_d_nh - off, 0, None) / 30) ** 2))   # oceanic (hotspot) islands get no continental shelf
 zsea = -12 - 150 * (1 - np.exp(-off / 45)) - (abyss - 162) * (1 - np.exp(-np.clip(off - SWf, 0, None) / 75))
 zsea -= 3000 * np.exp(-(d_tr / 50) ** 2) * np.clip((off - 25) / 40, 0, 1)
 deepw = np.clip((off - SWf) / 200, 0, 1)
@@ -399,6 +421,14 @@ H = H.astype(np.float32)
 nat_d = ndimage.distance_transform_edt(~nat_isles).astype(np.float32) * RES
 H = np.where(nat_isles, np.maximum(H, 4 + nat_relief * (0.55 + 0.6 * ridged(P[6], Xw, Yw, 25, 4))),
              np.where((nat_d < 12) & (H < 0), np.maximum(H, -6 - 22 * nat_d), H))
+# atolls: a reef ring around a lagoon, on a sunken shield whose flanks drop steeply to the deep floor
+for (ax_, ay_, aR_) in getattr(D, "ATOLLS", []):
+    _r = np.hypot(X - ax_, Y - ay_) * (1 + 0.08 * fbm(P[14], X, Y, 8, 2, offset=5.5))
+    _a = np.arctan2(X - ax_, Y - ay_)
+    H = np.where(_r < aR_ + 14, np.maximum(H, -35 - 2800 * np.clip((_r - aR_ - 1) / 14, 0, 1) ** 0.6), H)
+    gap = (np.abs(np.sin(_a - 0.6)) < 0.12) | (np.abs(np.sin(_a + 1.9)) < 0.08)
+    H = np.where((_r < aR_ - 1.6), np.minimum(H, -20 - 25 * (1 - _r / aR_)), H)
+    H = np.where((np.abs(_r - aR_) <= 1.6) & ~gap, 2.5 + 1.5 * fbm(P[14], X, Y, 2, 2, offset=6.6), H)
 # closed desert basin: a raised floor ringed by ranges, sinking to a salt lake
 bs = ndimage.gaussian_filter(basin_m.astype(np.float32), 40 / RES)
 lowd = np.exp(-((X - D.BASIN_LOW[0]) ** 2 + (Y - D.BASIN_LOW[1]) ** 2) / (2 * 110 ** 2))
@@ -511,7 +541,7 @@ _spit = (_e >= 1.0) & (_e < 1.6) & (_v > -_lD * 0.2) & (np.abs(_u - 0.3 * _lL) >
 H = np.where(_e < 1.0, np.where(H > -1, -2.5 - 3 * (1 - _e), H), H)
 H = np.where(_spit, np.maximum(H, 2.0 + 2 * fbm(P[14], X, Y, 2, 2, offset=1.3)), H)
 # keep the Spine's summit near 5,100 m
-spz = np.maximum.reduce([ridge_env(c) for c in D.SPINES]) > 1200
+spz = ridge_env(D.SPINES[0]) > 1200
 top = float(H[spz].max())
 if top > 5300:
     k_ = (5300 - 600) / (top - 600)

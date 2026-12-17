@@ -140,7 +140,9 @@ except Exception:
 lake &= (Pmm > 300) | bas3                  # salt pans only in the closed basin
 lab, n = ndimage.label(lake); idx_ = range(1, n + 1)
 sz = ndimage.sum(lake, lab, idx_); hi = ndimage.maximum(e3, lab, idx_)
-kp = np.zeros(n + 1, bool); kp[1:] = (sz * CS * CS >= 2500) | ((np.array(hi) > 900) & (sz * CS * CS >= 150)); lake = kp[lab]
+_cx = np.array(ndimage.mean(X3, lab, idx_)); _cy = np.array(ndimage.mean(Y3, lab, idx_))
+_glac = (np.array(hi) > 900) & (sz * CS * CS >= 300) & (_cx < -900) & (_cy < 250)     # glacial lakes: only the cool south end of the range
+kp = np.zeros(n + 1, bool); kp[1:] = (sz * CS * CS >= 2500) | _glac; lake = kp[lab]
 lake |= bas3 & l3 & ~ice3 & (filled - Hh > 12) & (Pmm < 300)          # the salt lake at the basin floor
 log("drainage, max acc", int(acc.max()))
 

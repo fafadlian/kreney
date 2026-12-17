@@ -209,6 +209,8 @@ for (vx, vy, vh, vr, st) in D.RIFT_VOLCANOES:
 for v in D.HOTSPOT_TRAIL:
     feat_feats.append((Point(v[0], v[1]), {"kind": "extinct volcano", "name": "Hotspot-trail volcano"}))
 feat_feats.append((Point(*L["hotspot"]), {"kind": "active volcano", "name": "Hotspot volcano", "elevation_m": O["stats"]["hotspot"]}))
+for (ax, ay, ar) in getattr(D, "ATOLLS", []):
+    feat_feats.append((Point(ax, ay), {"kind": "atoll", "name": "Hotspot atoll (working name)", "note": "Coral reef ring on a sunken hotspot shield, near sea level"}))
 vi = [i for i, c in enumerate(D.SOUTH_CHAIN) if c[6]][0]
 feat_feats.append((Point(*O["labels"]["chain"][vi]), {"kind": "active volcano", "name": "Plateau-island volcano"}))
 feat_feats.append((Point(*L["mouth"]), {"kind": "river mouth", "name": "Cradle river mouth"}))
