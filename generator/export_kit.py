@@ -290,11 +290,27 @@ with open(os.path.join(OUT, "data", "climate_normals.csv"), "w", newline="") as 
         w.writerow([s["name"], s["lon"], s["lat"], s["elev_m"], s["koppen"], s["biome"], "rain_mm"] + s["P"] + [int(sum(s["P"]))])
 print("climate zones", n_kz, "biomes", n_bz, "stations", n_cs)
 
+# named working regions (regions6): one multipolygon per region, plus the far-south plateau islands
+RG = json.load(open("regions.json")); RGM = np.load("regions_main.npz")["reg"]
+_rf = []
+for i, r in enumerate(RG["regions"]):
+    pcs = polys_from_mask(RGM == i + 1, EXT3, 3.0, 4.0, 1.0)
+    if pcs:
+        g = unary_union(pcs)
+        _rf.append((g, {"name": r["name"], "history_key": r["history_key"], "note": r["note"], "area_km2": round(g.area, -2)}))
+_fs = [g for g, p in land_feats if p["part"] == "plateau island"]
+if _fs:
+    g = unary_union(_fs)
+    _rf.append((g, {"name": "Far-south plateau islands", "history_key": "Far-south plateau islands",
+                    "note": "The islands of the oceanic plateau south of the main map, toward Antarctica.", "area_km2": round(g.area, -2)}))
+n_rgn = write_geojson("regions", _rf, "Named working regions used across the project (history, climate, population). history_key joins to history/09_regions_by_era.csv.")
+print("regions", n_rgn)
+
 print("land", n_land, "lakes", n_lake, "rivers", n_riv, "plates", n_pl, "sea", n_sea, "features", n_ft, "regions", n_rg)
 
 # ---------------------------------------------------------------- generator source and atlas files
-for f in ["noise.py", "design6.py", "gen6.py", "render6.py", "export6.py", "build_page6.py", "page_template6.html", "export_kit.py", "antarctica_rings.json", "climate6.py", "climate_maps6.py"]:
+for f in ["noise.py", "design6.py", "gen6.py", "render6.py", "export6.py", "build_page6.py", "page_template6.html", "export_kit.py", "antarctica_rings.json", "climate6.py", "climate_maps6.py", "regions6.py", "regions_map6.py"]:
     shutil.copy(f, os.path.join(OUT, "generator", f))
-for f in ["index.html", "kreney.json", "kreney_relief.webp", "kreney_overview.webp", "kreney_density.webp", "kreney_climate.webp", "kreney_biomes.webp", "kreney_climographs.webp", "land-hi.json", "land-lo.json"]:
+for f in ["index.html", "kreney.json", "kreney_relief.webp", "kreney_overview.webp", "kreney_density.webp", "kreney_climate.webp", "kreney_biomes.webp", "kreney_climographs.webp", "kreney_regions.webp", "land-hi.json", "land-lo.json"]:
     shutil.copy(os.path.join("../atlas", f), os.path.join(OUT, "atlas", f))
 json.dump(O["stats"], open(os.path.join(OUT, "data", "key_figures.json"), "w"), indent=1)

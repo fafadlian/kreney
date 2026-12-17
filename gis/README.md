@@ -27,6 +27,7 @@ What's in this folder:
 | `landform_regions` | 1 | Desert basin. |
 | `marine_regions` | 2 | Inland Sea, and the strait sea (the rift's northern arm) joining it to the ocean. |
 | `named_points` | 27 | North Gulf, the lake country, Cradle lands, Breadbasket plains, Tropical north-east, West and East gates, the two triple junctions, the cradle river mouth, and 16 unnamed parts of the strait sea (narrows, basins, gulfs, islands, the caldera island, the peninsula, the lagoon and the deltas) and the hotspot atoll, each with a descriptive label in its notes. |
+| `regions` | 18 | Named working regions (Lake country, Cradle lands, ...), the shared reference for history, climate and population. `history_key` joins to the history table. Not provinces. |
 | `climate_zones` | 21 | Koppen-Geiger climate zones, one feature per class. |
 | `biomes` | 587 | Natural biomes, one feature per connected area of 300 km² or more, unnamed and ready to name. |
 | `climate_stations` | 16 | Monthly temperature and rain for a lowland spot in each key region. |

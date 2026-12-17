@@ -1177,6 +1177,24 @@ TEC-0039,tectonic_lines,transform fault,,,,unnamed,,91.53535,-35.61405,65.9,km,,
 TEC-0040,tectonic_lines,spreading ridge,,,,unnamed,,92.32715,-35.6971,134.3,km,,Eastern ridge segment 2. Ocean floor is made here
 TEC-0041,tectonic_lines,transform fault,,,,unnamed,,93.1093,-35.73235,55.2,km,,Eastern ridge transform 3. Ocean floor is made here
 TEC-0042,tectonic_lines,spreading ridge,,,,unnamed,,94.08535,-35.6966,172.6,km,,Eastern ridge segment 3. Ocean floor is made here
+REG-0001,regions,working region,North Gulf,,,working,,58.30612,-27.78625,260140.4,km2,,"The green lowland and ports around the North Gulf, inside the hook of the Alps, with the north-west lobe."
+REG-0002,regions,working region,Breadbasket plains,,,working,,60.12851,-30.6577,230512.9,km2,,"The open loess plains south of the gulf: grain, herds and horses."
+REG-0003,regions,working region,Copper hills,,,working,,58.45351,-33.08455,153439.7,km2,,The Alps' worn eastern arm between the plains and the desert: herders and copper mines.
+REG-0004,regions,working region,Desert basin and rim,,,working,,60.35064,-35.5606,248733.8,km2,,"The closed basin, its salt pans and the oases of its rim."
+REG-0005,regions,working region,Northern Kreneyan Alps,,,working,,54.94545,-31.16815,263526.6,km2,,The high volcanic range and the narrow west coast below it. Not a row in the history table yet.
+REG-0006,regions,working region,Cradle lands,,,working,,66.8598,-29.74605,331837.8,km2,,"The river plains between the North Gulf and the Inland Sea, the Zidho heartland."
+REG-0007,regions,working region,Lake country,,,working,,71.39595,-34.8561,485666.5,km2,,The lakes on the rift's western flank and the mainland's south coast.
+REG-0008,regions,working region,Strait and eastern range,,,working,,73.75922,-30.54245,244718.4,km2,,The shores of the strait sea and the eastern range above them.
+REG-0009,regions,working region,East coast,,,working,,78.6415,-32.449,170393.3,km2,,"The ocean side of the eastern range, with the East island offshore."
+REG-0010,regions,working region,Tropical north-east,,,working,,72.52929,-25.53045,152234.2,km2,,"The peninsula reaching into the tropics, first landfall of the Austronesians."
+REG-0011,regions,working region,Northern islands,,,working,,66.18753,-24.22805,86359.8,km2,,The islands off the north coast.
+REG-0012,regions,working region,Channel islands,,,working,,80.0552,-37.97165,32634.5,km2,,The islands of the rift channel between the mainland and the southern island.
+REG-0013,regions,working region,"Southern island, north",,,working,,85.51925,-38.87835,603631.5,km2,,"The southern island north of its central ranges, facing the channel."
+REG-0014,regions,working region,"Southern island, south",,,working,,81.2686,-43.8489,508899.1,km2,,"The cold south of the southern island, beyond the ranges."
+REG-0015,regions,working region,Fjord islands,,,working,,62.96137,-42.96315,165208.1,km2,,The broken chain of fjorded mountain islands above the south-west trench.
+REG-0016,regions,working region,South-west microcontinent,,,working,,53.79428,-44.356,108553.6,km2,,"The microcontinent beyond the trench: first Ishmaelite landfall, later the royal seat."
+REG-0017,regions,working region,Hotspot islands,,,working,,45.78705,-41.7263,17318.4,km2,,"The volcanic islands of the hotspot chain, home of the Pulu-pulu."
+REG-0018,regions,working region,Far-south plateau islands,,,working,,85.06163,-63.0122,13767.2,km2,,"The islands of the oceanic plateau south of the main map, toward Antarctica."
 CLZ-0001,climate_zones,Af,Tropical rainforest,,,working,,74.82759,-23.4133,2777.3,km2,,
 CLZ-0002,climate_zones,Am,Tropical monsoon,,,working,,68.13696,-26.07655,28046.5,km2,,
 CLZ-0003,climate_zones,Aw,"Tropical savanna, dry winter",,,working,,56.92207,-23.13035,71824.5,km2,,

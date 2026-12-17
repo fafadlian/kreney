@@ -33,6 +33,7 @@ Every layer is stored in longitude/latitude (EPSG:4326) in `kreney.gpkg`. Every 
 | `marine_regions` | `SEA-` | MultiPolygon | physical | Named sea areas: seas, gulfs, bays, straits, channels. |
 | `named_points` | `PNT-` | Point | physical | Named places not yet drawn as areas: regions, capes, bays, passes, gates, landmarks. |
 | `tectonic_lines` | `TEC-` | LineString | physical | Plate boundaries: trenches, collision zones, rifts. |
+| `regions` | `REG-` | MultiPolygon | reference | Named working regions used across the project: the history, the climate notes and the population model. Not provinces. |
 | `climate_zones` | `CLZ-` | MultiPolygon | climate | Koppen-Geiger climate zones from the climate model, one feature per class. Southern-hemisphere seasons: summer is October to March. |
 | `biomes` | `BIO-` | MultiPolygon | climate | Natural biomes: the vegetation the land would carry with no farms or towns. One feature per connected area of 300 km2 or more, so each can be named. |
 | `climate_stations` | `CLS-` | Point | climate | Climate normals for a lowland spot in each key region: monthly temperature and rain. |
@@ -171,6 +172,18 @@ Plate boundaries: trenches, collision zones, rifts. IDs look like `TEC-0001`. Ge
 | `feature_type` | Type | `tectonic_type` | Allowed values: see the tectonic_type list. |
 | `plates` | Plates |  | Which plates meet here. |
 | `length_km` | Length (km) |  | Derived, on the sphere. Refreshed by kgis.py refresh. |
+
+### regions
+
+Named working regions used across the project: the history, the climate notes and the population model. Not provinces. IDs look like `REG-0001`. Geometry: MultiPolygon.
+
+| Field | Shown as | Allowed values | Meaning |
+| --- | --- | --- | --- |
+| `feature_type` | Type | `region_type` | Allowed values: see the region_type list. |
+| `history_key` | History table row |  | The region's row in history/09_regions_by_era.csv; empty if the table has none yet. |
+| `area_km2` | Area (km2) |  | Derived, equal-area. Refreshed by kgis.py refresh. |
+| `label_lon` | Label longitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
+| `label_lat` | Label latitude |  | Derived: a point inside the feature. Refreshed by kgis.py refresh. |
 
 ### climate_zones
 
@@ -345,5 +358,6 @@ Draft regions behind the population table. Not provinces. IDs look like `ARG-000
 - **`rail_class`** (Rail class): high-speed, main line, regional, freight, metro, historic
 - **`ferry_kind`** (Ferry kind): passenger, vehicle, rail, freight
 - **`map_class`** (Map importance): major, minor
+- **`region_type`** (Kind of region): working region
 - **`koppen_class`** (Koppen-Geiger climate class): Af, Am, Aw, As, BWh, BWk, BSh, BSk, Csa, Csb, Csc, Cwa, Cwb, Cwc, Cfa, Cfb, Cfc, Dsa, Dsb, Dsc, Dsd, Dwa, Dwb, Dwc, Dwd, Dfa, Dfb, Dfc, Dfd, ET, EF
 - **`biome_type`** (Natural biome): Tropical moist forest, Mangrove and tidal wetland, Tropical savanna and dry forest, Subtropical moist forest, Open woodland, Mediterranean scrub and woodland, Grassland and steppe, Dry savanna and thorn scrub, Desert and semi-desert, Salt pans and playas, Temperate broadleaf and mixed forest, Temperate rainforest, Montane forest and shrubland, Alpine tundra and fell, Subantarctic tussock and peat, Ice and permanent snow

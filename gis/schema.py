@@ -45,6 +45,7 @@ DOMAINS = {
     "rail_class": ("Rail class", ["high-speed", "main line", "regional", "freight", "metro", "historic"]),
     "ferry_kind": ("Ferry kind", ["passenger", "vehicle", "rail", "freight"]),
     "map_class": ("Map importance", ["major", "minor"]),
+    "region_type": ("Kind of region", [("working region", "A named region used across the project; not a province")]),
     "koppen_class": ("Koppen-Geiger climate class", [
         ("Af", "Tropical rainforest"),
         ("Am", "Tropical monsoon"),
@@ -198,6 +199,12 @@ LAYERS = {
                        ftype("tectonic_type") + [
                            ("plates", "str", None, "Plates", "Which plates meet here."),
                        ] + LENGTH, {"length"}),
+    # --- reference
+    "regions": ("REG", "MultiPolygon", "reference",
+                "Named working regions used across the project: the history, the climate notes and the population model. Not provinces.",
+                ftype("region_type") + [
+                    ("history_key", "str", None, "History table row", "The region's row in history/09_regions_by_era.csv; empty if the table has none yet."),
+                ] + AREA + LABEL_FIELDS, {"area", "label"}),
     # --- climate
     "climate_zones": ("CLZ", "MultiPolygon", "climate",
                       "Koppen-Geiger climate zones from the climate model, one feature per class. Southern-hemisphere seasons: summer is October to March.",

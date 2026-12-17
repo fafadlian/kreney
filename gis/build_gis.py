@@ -578,6 +578,20 @@ def main():
         recs.append((r.geometry, p))
     R["analysis_regions"] = recs
 
+    # ------------------------------------------------------------------ named working regions (regions6 via export_kit)
+    rg = gpd.read_file(VEC / "regions.geojson")
+    recs = []
+    for i, (_, r) in enumerate(rg.iterrows()):
+        g = r.geometry if r.geometry.geom_type == "MultiPolygon" else MultiPolygon([r.geometry])
+        if not g.is_valid:
+            g = g.buffer(0)
+            g = g if g.geom_type == "MultiPolygon" else MultiPolygon([g])
+        p = base(r["name"], "working", source="regions6", notes=r["note"])
+        p.update(kid=kid("REG", i + 1), feature_type="working region", history_key=r["history_key"] or None,
+                 area_km2=area_km2(g), **label(g))
+        recs.append((g, p))
+    R["regions"] = recs
+
     # ------------------------------------------------------------------ climate (climate6 / climate_maps6 via export_kit)
     cz = gpd.read_file(VEC / "climate_zones.geojson")
     recs = []
