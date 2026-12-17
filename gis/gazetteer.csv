@@ -1517,7 +1517,7 @@ LDS-0319,lands,hills,,,,unnamed,,85.62924,-48.15255,7286.3,km2,PRV-0036,
 LDS-0320,lands,hills,,,,unnamed,,57.10637,-38.2996,11586.8,km2,PRV-0037,
 LDS-0321,lands,hills,,,,unnamed,,57.45417,-39.53395,10979.2,km2,PRV-0037,
 LDS-0322,lands,highlands,,,,unnamed,,57.77928,-40.0291,12096.3,km2,PRV-0037,
-LDS-0323,lands,hills,,,,unnamed,,62.85594,-39.9871,6851.1,km2,PRV-0037,
+LDS-0323,lands,hills,,,,unnamed,,62.85594,-39.9871,6851.1,km2,PRV-0038,
 LDS-0324,lands,hills,,,,unnamed,,58.84455,-40.44065,7495.4,km2,PRV-0037,
 LDS-0325,lands,hills,,,,unnamed,,61.10914,-41.2953,8534.0,km2,PRV-0037,
 LDS-0326,lands,highlands,,,,unnamed,,61.28935,-41.9461,8835.6,km2,PRV-0037,
@@ -2213,8 +2213,8 @@ PRV-0033,provinces,province,Amedi,,,working,,77.86057,-41.3498,167398.1,km2,,202
 PRV-0034,provinces,province,Asvarin,,,working,,82.73116,-39.65615,154120.8,km2,,2026 draft. Province. About 13.0 million people (draft estimate).
 PRV-0035,provinces,sworn reserve,Inner High Hima,,,working,,72.27939,-42.9212,143573.9,km2,,2026 draft. Sworn reserve. About 3.3 million people (draft estimate).
 PRV-0036,provinces,kingdom,Rührenzeug,,,working,,83.39689,-43.89905,383070.7,km2,,2026 draft. Kingdom (Union member). About 32.6 million people (draft estimate).
-PRV-0037,provinces,province,Fjord Isles,,,working,,57.10637,-38.2996,133127.0,km2,,2026 draft. Province. About 10.6 million people (draft estimate).
-PRV-0038,provinces,crown domain,Central Independent Kingdom,,,working,,63.64447,-40.7595,10741.0,km2,,2026 draft. Crown domain. About 1.0 million people (draft estimate).
+PRV-0037,provinces,province,Fjord Isles,,,working,,57.10637,-38.2996,126275.9,km2,,2026 draft. Province. About 10.1 million people (draft estimate).
+PRV-0038,provinces,crown domain,Central Independent Kingdom,,,working,,62.77884,-40.1564,17592.1,km2,,2026 draft. Crown domain. About 1.5 million people (draft estimate).
 PRV-0039,provinces,province,Autser,,,working,,51.82541,-42.99395,75367.2,km2,,2026 draft. Province. About 8.1 million people (draft estimate).
 PRV-0040,provinces,crown domain,CIK: the Sheltan's Hima,,,working,,52.75453,-43.72706,19913.5,km2,,2026 draft. Crown domain. About 1.5 million people (draft estimate).
 PRV-0041,provinces,crown country,Pulu-pulu,,,working,,45.7955,-41.7288,18010.4,km2,,2026 draft. Independent Country (crown). About 0.8 million people (draft estimate).
